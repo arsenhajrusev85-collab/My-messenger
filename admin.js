@@ -1,0 +1,62 @@
+const express = require('express');
+const crypto = require('crypto');
+
+module.exports = (app, io, db, codes, save) => {
+  const sha = t => crypto.createHash('sha256').update(String(t)).digest('hex');
+  const sockets = () => [...io.sockets.sockets.values()];
+  let fails = 0, since = Date.now();
+
+  // запоминаем, какое подключение к какой сессии относится
+  io.on('connection', socket => {
+    socket.on('resume', token => {
+      if (socket.data.id) socket.data.sess = sha(token);
+    });
+    const fresh = () => {
+      if (socket.data.id && !socket.data.sess)
+        socket.data.sess = db.users[socket.data.id].tokens.at(-1);
+    };
+    socket.on('verify', fresh);
+    socket.on('register', fresh);
+  });
+
+  app.post('/admin/api', express.json(), (req, res) => {
+    const { key, action, id, sess } = req.body || {};
+    const secret = process.env.ADMIN_KEY || '';
+    if (secret.length < 12) return res.json({ error: 'Задайте ADMIN_KEY в Render (от 12 символов)' });
+    if (Date.now() - since > 900000) { fails = 0; since = Date.now(); }
+    if (fails >= 10) return res.json({ error: 'Много попыток, подождите 15 минут' });
+    if (sha(key) !== sha(secret)) { fails++; return res.json({ error: 'Неверный пароль' }); }
+
+    const user = Object.hasOwn(db.users, id) ? db.users[id] : null;
+
+    if (action === 'session' && user) {
+      user.tokens = user.tokens.filter(t => t !== sess);
+      sockets().filter(s => s.data.sess === sess).forEach(s => s.conn.close());
+      save();
+    }
+
+    if (action === 'account' && user) {
+      delete db.users[id];
+      for (const k of Object.keys(db.chats)) {
+        if (k.split('|').includes(id)) delete db.chats[k];
+      }
+      if (db.chats.all) db.chats.all = db.chats.all.filter(m => m.from !== id);
+      sockets().filter(s => s.data.id === id).forEach(s => s.conn.close());
+      save();
+    }
+
+    const active = new Set(sockets().map(s => s.data.sess));
+    res.json({
+      codes: [...codes]
+        .filter(([, c]) => Date.now() - c.sent < 300000)
+        .map(([phone, c]) => ({ phone, code: c.code })),
+      users: Object.entries(db.users).map(([id, u]) => ({
+        id,
+        name: [u.first, u.last].filter(Boolean).join(' '),
+        phone: u.phone,
+        username: u.username,
+        sessions: u.tokens.map(t => ({ sess: t, active: active.has(t) }))
+      }))
+    });
+  });
+};
