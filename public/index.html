@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>Мессенджер</title>
+<link rel="manifest" href="/manifest.json">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: system-ui, sans-serif; background: #0e1621; color: #fff; height: 100dvh; overflow: hidden; }
@@ -71,7 +72,7 @@
 <form class="screen auth" id="codeScreen">
   <div class="logo">💬</div>
   <h2>Введите код</h2>
-  <p class="sub">Демо-режим: SMS не отправляется. Код находится в Logs на Render, спросите его у владельца мессенджера.</p>
+  <p class="sub">SMS не отправляется. Спросите код у администратора мессенджера.</p>
   <input class="field" id="code" inputmode="numeric" maxlength="5" placeholder="•••••" required>
   <button class="primary">Далее</button>
   <button type="button" class="link" id="changePhone">Изменить номер</button>
