@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Админ-панель</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #0e1621; color: #fff; max-width: 600px; margin: auto; padding: 16px; }
+  input, button { font: inherit; border: 0; border-radius: 10px; padding: 12px; }
+  input { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+  button { background: #5288c1; color: #fff; }
+  .card { background: #17212b; border-radius: 14px; padding: 12px; margin: 8px 0; }
+  .red { background: #a33; margin-top: 8px; }
+</style>
+</head>
+<body>
+<h2>🛡️ Админ-панель</h2>
+<form id="login">
+  <input id="key" type="password" placeholder="Пароль администратора" required>
+  <button>Войти</button>
+</form>
+<p id="error"></p>
+<div id="content"></div>
+<script>
+const $ = id => document.getElementById(id);
+let key = '';
+
+function el(tag, text = '', cls = '') {
+  const e = document.createElement(tag);
+  e.textContent = text;
+  e.className = cls;
+  return e;
+}
+
+function button(text, question, body) {
+  const b = el('button', text, 'red');
+  b.onclick = () => { if (confirm(question)) load(body); };
+  return b;
+}
+
+async function load(body = {}) {
+  try {
+    const res = await fetch('/admin/api', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key, ...body })
+    });
+    const data = await res.json();
+    $('error').textContent = data.error || '';
+    if (data.error) { key = ''; $('content').replaceChildren(); $('login').hidden = false; return; }
+    $('login').hidden = true;
+
+    const items = [el('h3', 'Коды')];
+    data.codes.forEach(c => items.push(el('div', c.phone + ' → ' + c.code, 'card')));
+    if (!data.codes.length) items.push(el('p', 'Новых кодов нет'));
+
+    items.push(el('h3', 'Аккаунты: ' + data.users.length));
+    data.users.forEach(u => {
+      const card = el('div', '', 'card');
+      card.append(el('b', u.name), el('div', u.phone + (u.username ? ' · @' + u.username : '')));
+      u.sessions.forEach((s, i) => {
+        const line = el('div', 'Сессия ' + (i + 1) + (s.active ? ' 🟢 активна ' : ' ⚪ не активна '));
+        line.append(button('Завершить', 'Завершить сессию?', { action: 'session', id: u.id, sess: s.sess }));
+        card.append(line);
+      });
+      card.append(button('Удалить аккаунт', 'Удалить аккаунт ' + u.name + ' и его переписку?', { action: 'account', id: u.id }));
+      items.push(card);
+    });
+    $('content').replaceChildren(...items);
+  } catch {
+    $('error').textContent = 'Нет связи с сервером';
+  }
+}
+
+$('login').onsubmit = e => {
+  e.preventDefault();
+  key = $('key').value;
+  load();
+};
+setInterval(() => { if (key) load(); }, 5000);
+</script>
+</body>
+</html>
