@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Мессенджер</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #0e1621; color: #fff; height: 100dvh; overflow: hidden; }
+  input, textarea, button { font: inherit; color: inherit; border: 0; outline: 0; background: none; }
+  button { cursor: pointer; }
+  .screen { display: none; position: fixed; inset: 0; background: #0e1621; }
+  .screen.on, .screen.leaving { display: flex; }
+  .screen.leaving { z-index: 2; pointer-events: none; }
+  .auth { flex-direction: column; align-items: center; overflow-y: auto; padding: 30px 24px; gap: 14px; text-align: center; }
+  .auth > * { width: 100%; max-width: 340px; flex: none; }
+  .logo { font-size: 70px; }
+  .field { background: #17212b; border: 1px solid #2b3b4d; border-radius: 14px; padding: 13px 16px; width: 100%; }
+  .field:focus { border-color: #5aa7e8; }
+  .primary { background: linear-gradient(135deg, #5aa7e8, #4479c4); border-radius: 14px; padding: 14px; font-weight: 600; }
+  .link { color: #6ab3f3; padding: 6px; }
+  .error { color: #ff7b7b; font-size: 14px; }
+  .sub { color: #8a9bac; font-size: 14px; }
+  .ok { color: #65d37a; }
+  #photo { width: 120px; height: 120px; border-radius: 50%; background: #5288c1; font-size: 44px; overflow: hidden; }
+  img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+  #side, #chat { display: flex; flex-direction: column; height: 100%; width: 100%; min-width: 0; }
+  #side { background: #17212b; }
+  header { display: flex; align-items: center; gap: 10px; padding: 10px; background: #17212b; min-height: 64px; }
+  #list, #messages { flex: 1; overflow-y: auto; }
+  .row { display: flex; gap: 12px; align-items: center; padding: 9px 12px; width: 100%; text-align: left; }
+  .row.active { background: #2b5278; }
+  .ava { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; flex: none; }
+  .info { flex: 1; min-width: 0; }
+  .info div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge { background: #5288c1; border-radius: 12px; padding: 2px 8px; font-size: 13px; }
+  #messages { padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .msg { background: #182533; padding: 8px 12px; border-radius: 18px 18px 18px 4px; max-width: 82%; align-self: flex-start; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .mine { background: #2b5278; align-self: flex-end; border-radius: 18px 18px 4px 18px; }
+  .author { color: #6ab3f3; font-size: 13px; }
+  .time { color: #8a9bac; font-size: 11px; text-align: right; }
+  #form { display: flex; gap: 8px; padding: 8px; background: #17212b; align-items: flex-end; }
+  #text { resize: none; height: 50px; }
+  .icon { font-size: 22px; padding: 8px; }
+  #sheet { display: none; position: fixed; inset: 0; z-index: 5; background: #0008; align-items: flex-end; }
+  #menu { background: #17212b; width: 100%; max-height: 70%; overflow-y: auto; border-radius: 18px 18px 0 0; padding: 8px; }
+  #menu button { display: block; width: 100%; padding: 14px; text-align: left; }
+  #chat { display: none; }
+  body.open #side { display: none; }
+  body.open #chat { display: flex; }
+  @media (min-width: 700px) {
+    #side, body.open #side { display: flex; width: 340px; flex: none; }
+    #chat { display: flex; }
+    body:not(.open) #chat { visibility: hidden; }
+    #back { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="screen auth on" id="load"><div class="logo">✈️</div><p>Подключение…</p></div>
+
+<form class="screen auth" id="phoneScreen">
+  <div class="logo">📱</div>
+  <h2>Ваш телефон</h2>
+  <p class="sub">Введите номер с кодом страны</p>
+  <input class="field" id="phone" type="tel" placeholder="+7 900 000 00 00" required>
+  <button class="primary">Далее</button>
+  <p class="error" id="phoneError"></p>
+</form>
+
+<form class="screen auth" id="codeScreen">
+  <div class="logo">💬</div>
+  <h2>Введите код</h2>
+  <p class="sub">Демо-режим: SMS не отправляется. Код находится в Logs на Render, спросите его у владельца мессенджера.</p>
+  <input class="field" id="code" inputmode="numeric" maxlength="5" placeholder="•••••" required>
+  <button class="primary">Далее</button>
+  <button type="button" class="link" id="changePhone">Изменить номер</button>
+  <p class="error" id="codeError"></p>
+</form>
+
+<form class="screen auth" id="profileScreen">
+  <button type="button" class="link" id="closeProfile">← Назад</button>
+  <h2 id="profileTitle"></h2>
+  <p class="sub" id="myPhone"></p>
+  <button type="button" id="photo" style="width:120px">📷</button>
+  <input class="field" id="first" placeholder="Имя" maxlength="40" required>
+  <input class="field" id="last" placeholder="Фамилия (необязательно)" maxlength="40">
+  <input class="field" id="username" placeholder="Юзернейм (необязательно)" maxlength="32" autocapitalize="off" autocomplete="off" spellcheck="false">
+  <p class="sub" id="userStatus"></p>
+  <button class="primary">Готово</button>
+  <button type="button" class="link error" id="logout">Выйти из аккаунта</button>
+  <p class="error" id="profileError"></p>
+  <input type="file" id="gallery" accept="image/*" hidden>
+  <input type="file" id="camera" accept="image/*" capture="user" hidden>
+</form>
+
+<div class="screen" id="app">
+  <div id="side">
+    <header>
+      <button class="icon" id="settings">⚙️</button>
+      <input class="field" id="search" placeholder="🔍 Имя или @юзернейм">
+    </header>
+    <div id="list"></div>
+  </div>
+  <div id="chat">
+    <header>
+      <button class="icon" id="back">←</button>
+      <div class="info"><div id="title"></div><div class="sub" id="status"></div></div>
+    </header>
+    <div id="messages"></div>
+    <form id="form">
+      <button type="button" class="icon" id="paste">📋</button>
+      <textarea class="field" id="text" placeholder="Сообщение" maxlength="4000"></textarea>
+      <button class="icon">➤</button>
+    </form>
+  </div>
+</div>
+<div id="sheet"><div id="menu"></div></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+const $ = id => document.getElementById(id);
+let screen = 'load', me, current, phone, avatar = '', found = null;
+let chats = {}, people = {}, unread = {}, online = [];
+let token = localStorage.getItem('token');
+
+// Переход «плавление»
+function show(id) {
+  if (id === screen) return;
+  const old = $(screen), next = $(id);
+  screen = id;
+  old.classList.remove('on');
+  old.classList.add('leaving');
+  next.classList.remove('leaving');
+  next.classList.add('on');
+  old.animate([
+    { opacity: 1, filter: 'blur(0)', transform: 'none' },
+    { opacity: 0, filter: 'blur(18px)', transform: 'translateY(30%) scale(0.9, 1.35)' }
+  ], { duration: 550, easing: 'ease-in' }).onfinish = () => old.classList.remove('leaving');
+  next.animate([
+    { opacity: 0, filter: 'blur(18px)' },
+    { opacity: 1, filter: 'blur(0)' }
+  ], { duration: 550 });
+}
+
+function el(tag, cls, text = '') {
+  const e = document.createElement(tag);
+  e.className = cls;
+  e.textContent = text;
+  return e;
+}
+const person = id => people[id] || { name: 'Пользователь', username: '', avatar: '' };
+const title = id => id === 'archive' ? 'Архив' : id === 'all' ? 'Общий чат' : person(id).name;
+const time = t => new Date(t).toLocaleString('ru', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const saveArchive = () => localStorage.setItem('archive:' + me.id, JSON.stringify(chats.archive));
+
+function start(res) {
+  if (res.token) localStorage.setItem('token', token = res.token);
+  me = res.me;
+  people = res.people;
+  chats = res.chats;
+  chats.archive = JSON.parse(localStorage.getItem('archive:' + me.id) || '[]');
+  renderList();
+  if (current) renderChat();
+  if (screen !== 'profileScreen' || $('closeProfile').hidden) show('app');
+}
+
+// Вход
+$('phoneScreen').onsubmit = e => {
+  e.preventDefault();
+  phone = '+' + $('phone').value.replace(/\D/g, '');
+  $('phoneError').textContent = '';
+  socket.emit('code', phone, res => {
+    if (res.error) return $('phoneError').textContent = res.error;
+    $('code').value = $('codeError').textContent = '';
+    show('codeScreen');
+  });
+};
+$('changePhone').onclick = () => show('phoneScreen');
+$('codeScreen').onsubmit = e => {
+  e.preventDefault();
+  socket.emit('verify', { phone, code: $('code').value }, res => {
+    if (res.error) return $('codeError').textContent = res.error;
+    if (res.isNew) openProfile(false);
+    else start(res);
+  });
+};
+
+// Профиль
+function setPhoto(src) {
+  avatar = src;
+  if (!src) return $('photo').replaceChildren('📷');
+  const img = el('img', '');
+  img.src = src;
+  $('photo').replaceChildren(img);
+}
+
+function openProfile(edit) {
+  $('profileTitle').textContent = edit ? 'Настройки профиля' : 'Ваш профиль';
+  $('closeProfile').hidden = $('logout').hidden = !edit;
+  $('myPhone').textContent = edit ? me.phone : '';
+  $('first').value = edit ? me.first : '';
+  $('last').value = edit ? me.last : '';
+  $('username').value = edit ? me.username : '';
+  $('userStatus').textContent = $('profileError').textContent = '';
+  setPhoto(edit ? me.avatar : '');
+  show('profileScreen');
+}
+
+$('username').oninput = () => {
+  const name = $('username').value = $('username').value.toLowerCase().replace(/[^a-z0-9_]/g, '');
+  $('userStatus').className = 'sub';
+  $('userStatus').textContent = name ? 'Проверяем…' : '';
+  if (name) socket.emit('check', name, error => {
+    if (name !== $('username').value) return;
+    $('userStatus').className = error ? 'error' : 'sub ok';
+    $('userStatus').textContent = error || '@' + name + ' свободен ✓';
+  });
+};
+
+$('photo').onclick = () => sheet([
+  ['🖼️ Выбрать из галереи', () => $('gallery').click()],
+  ['📸 Сфотографировать', () => $('camera').click()],
+  ['🗑️ Убрать фото', () => setPhoto('')]
+]);
+
+// Обрезаем фото до квадрата 256×256
+$('gallery').onchange = $('camera').onchange = e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const s = Math.min(img.width, img.height);
+    c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256);
+    URL.revokeObjectURL(img.src);
+    setPhoto(c.toDataURL('image/jpeg', 0.8));
+  };
+  img.onerror = () => $('profileError').textContent = 'Этот формат фото не поддерживается';
+  img.src = URL.createObjectURL(file);
+};
+
+$('profileScreen').onsubmit = e => {
+  e.preventDefault();
+  const edit = !$('closeProfile').hidden;
+  const data = { first: $('first').value, last: $('last').value, username: $('username').value, avatar };
+  socket.emit(edit ? 'profile' : 'register', data, res => {
+    if (res.error) return $('profileError').textContent = res.error;
+    if (!edit) return start(res);
+    me = res.me;
+    show('app');
+  });
+};
+$('settings').onclick = () => openProfile(true);
+$('closeProfile').onclick = () => show('app');
+$('logout').onclick = () => socket.emit('logout', token, () => {
+  localStorage.removeItem('token');
+  location.reload();
+});
+
+// Чаты
+function avatarEl(id) {
+  const box = el('div', 'ava');
+  const src = people[id]?.avatar;
+  if (src) {
+    const img = el('img', '');
+    img.src = src;
+    box.append(img);
+  } else {
+    box.textContent = id === 'archive' ? '🗄️' : id === 'all' ? '👥' : title(id)[0].toUpperCase();
+    const hue = [...id].reduce((s, c) => s + c.charCodeAt(0) * 37, 0) % 360;
+    box.style.background = `hsl(${hue} 50% 45%)`;
+  }
+  return box;
+}
+
+function row(id, sub) {
+  const b = el('button', 'row' + (id === current ? ' active' : ''));
+  const info = el('div', 'info');
+  info.append(el('div', '', title(id) + (online.includes(id) ? ' 🟢' : '')), el('div', 'sub', sub));
+  b.append(avatarEl(id), info);
+  if (unread[id]) b.append(el('span', 'badge', unread[id]));
+  b.onclick = () => openChat(id);
+  return b;
+}
+
+function renderList() {
+  if (!me) return;
+  if (found) {
+    $('list').replaceChildren(...found.map(u => row(u.id, u.username ? '@' + u.username : 'Написать сообщение')));
+    if (!found.length) $('list').append(el('div', 'row sub', 'Никого не найдено'));
+    return;
+  }
+  const last = id => chats[id]?.at(-1);
+  const others = Object.keys(chats).filter(id => id !== 'archive')
+    .sort((a, b) => (last(b)?.time || 0) - (last(a)?.time || 0));
+  $('list').replaceChildren(...['archive', ...others].map(id =>
+    row(id, last(id)?.text || (id === 'archive' ? 'Ваши важные заметки' : 'Нет сообщений'))));
+}
+
+function renderChat() {
+  const u = person(current);
+  $('title').textContent = title(current);
+  $('status').textContent = current === 'archive' ? 'видно только вам' :
+    current === 'all' ? 'участников онлайн: ' + online.length :
+    (u.username ? '@' + u.username + ' · ' : '') + (online.includes(current) ? 'в сети' : 'не в сети');
+  $('paste').hidden = current !== 'archive';
+  $('messages').replaceChildren(...(chats[current] || []).map(m => {
+    const d = el('div', 'msg' + (m.from === me.id ? ' mine' : ''));
+    if (current === 'all' && m.from !== me.id) d.append(el('div', 'author', person(m.from).name));
+    if (m.fwd) d.append(el('div', 'author', '↪ Переслано от ' + m.fwd));
+    d.append(el('div', '', m.text), el('div', 'time', time(m.time)));
+    d.onclick = () => actions(m);
+    return d;
+  }));
+  $('messages').scrollTop = $('messages').scrollHeight;
+}
+
+function openChat(id) {
+  if (!document.body.classList.contains('open')) history.pushState(null, '');
+  current = id;
+  chats[id] ||= [];
+  delete unread[id];
+  found = null;
+  $('search').value = '';
+  document.body.classList.add('open');
+  renderList();
+  renderChat();
+}
+
+function addArchive(text, fwd) {
+  chats.archive.push({ from: me.id, text: text.slice(0, 4000), time: Date.now(), fwd });
+  saveArchive();
+  renderList();
+  if (current === 'archive') renderChat();
+}
+
+function sheet(items) {
+  $('menu').replaceChildren(...items.map(([label, fn]) => {
+    const b = el('button', '', label);
+    b.type = 'button';
+    b.onclick = e => { e.stopPropagation(); $('sheet').style.display = 'none'; fn(); };
+    return b;
+  }));
+  $('sheet').style.display = 'flex';
+}
+
+function actions(m) {
+  const author = m.fwd || person(m.from).name;
+  const items = [
+    ['🗄️ Переслать в Архив', () => addArchive(m.text, author)],
+    ['↪ Переслать в чат…', () => sheet(Object.keys(chats).filter(id => id !== 'archive')
+      .map(id => [title(id), () => { socket.emit('send', { to: id, text: m.text, fwd: author }); openChat(id); }]))],
+    ['📄 Копировать', () => navigator.clipboard.writeText(m.text)]
+  ];
+  if (current === 'archive') items.push(['🗑️ Удалить', () => {
+    chats.archive.splice(chats.archive.indexOf(m), 1);
+    saveArchive(); renderList(); renderChat();
+  }]);
+  sheet(items);
+}
+
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const text = $('text').value.trim();
+  if (!text || (current !== 'archive' && !socket.connected)) return;
+  if (current === 'archive') addArchive(text);
+  else socket.emit('send', { to: current, text });
+  $('text').value = '';
+  $('text').focus();
+};
+$('paste').onclick = async () => {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (text.trim()) addArchive(text, 'буфера обмена');
+  } catch { alert('Зажмите поле ввода и выберите «Вставить»'); }
+};
+$('search').oninput = () => {
+  const q = $('search').value.trim();
+  if (!q) { found = null; return renderList(); }
+  socket.emit('search', q, users => {
+    if (q !== $('search').value.trim()) return;
+    users.forEach(u => people[u.id] = u);
+    found = users;
+    renderList();
+  });
+};
+
+$('sheet').onclick = () => $('sheet').style.display = 'none';
+$('back').onclick = () => history.back();
+onpopstate = () => {
+  current = null;
+  document.body.classList.remove('open');
+  renderList();
+};
+
+socket.on('connect', () => {
+  if (!token) { if (screen === 'load') show('phoneScreen'); return; }
+  socket.emit('resume', token, res => {
+    if (!res.error) return start(res);
+    localStorage.removeItem('token');
+    token = me = null;
+    show('phoneScreen');
+  });
+});
+socket.on('user', u => {
+  people[u.id] = u;
+  renderList();
+  if (current && me) renderChat();
+});
+socket.on('msg', ({ chat, msg, users }) => {
+  users.forEach(u => people[u.id] = u);
+  (chats[chat] ||= []).push(msg);
+  if (chat !== current && msg.from !== me.id) unread[chat] = (unread[chat] || 0) + 1;
+  renderList();
+  if (chat === current) renderChat();
+});
+socket.on('online', list => {
+  online = list;
+  renderList();
+  if (current && me) renderChat();
+});
+</script>
+</body>
+</html>
