@@ -1,0 +1,103 @@
+(() => {
+  const countries = [['Россия', '7'], ['Казахстан', '7'], ['Узбекистан', '998'], ['Кыргызстан', '996'],
+    ['Таджикистан', '992'], ['Туркменистан', '993'], ['Беларусь', '375'], ['Украина', '380'],
+    ['Азербайджан', '994'], ['Армения', '374'], ['Грузия', '995'], ['Молдова', '373'],
+    ['Турция', '90'], ['Германия', '49'], ['США', '1']];
+
+  const style = document.createElement('style');
+  style.textContent = `
+    .screen.tg { background: #212332; padding: 8px 18px 10px; gap: 0; }
+    .tg > * { max-width: 360px; }
+    .tg .top { text-align: right; }
+    .tg .top button { font-size: 26px; padding: 4px 10px; }
+    .tg h2 { font-size: 21px; margin: 8px 0; }
+    .tg .box { position: relative; display: flex; align-items: center; height: 54px; flex: none;
+      border: 1px solid #4d5068; border-radius: 12px; margin-top: 18px; padding: 0 14px; text-align: left; }
+    .tg .phonebox { border: 2px solid #8e9ef0; }
+    .tg .label { position: absolute; top: -10px; left: 12px; background: #212332; padding: 0 6px; color: #8e9ef0; font-size: 13px; }
+    .tg input { min-width: 0; font-size: 18px; caret-color: #8e9ef0; }
+    #cc { width: 52px; }
+    #num { flex: 1; border-left: 1px solid #4d5068; padding-left: 12px; }
+    .tg .next { align-self: flex-end; width: 56px; height: 56px; border-radius: 16px; background: #567bf0; font-size: 28px; margin-top: 10px; }
+    .tg .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: auto; padding-top: 8px; }
+    .tg .pad button { background: #313344; border-radius: 14px; height: 48px; font-size: 24px; display: flex; justify-content: space-around; align-items: center; }
+    .tg .pad small { font-size: 12px; color: #85889b; width: 44px; }
+  `;
+  document.head.append(style);
+
+  const form = document.getElementById('phoneScreen');
+  form.classList.add('tg');
+  form.innerHTML = `
+    <div class="top"><button type="button" id="dots">⋮</button></div>
+    <h2>Номер телефона</h2>
+    <p class="sub">Проверьте код страны и введите свой номер телефона.</p>
+    <button type="button" class="box" id="country"><span id="countryName" style="flex:1">Россия</span>›</button>
+    <label class="box phonebox">
+      <span class="label">Номер телефона</span>
+      +<input id="cc" value="7" inputmode="none" maxlength="4">
+      <input id="num" inputmode="none" maxlength="12">
+      📞
+    </label>
+    <input type="hidden" id="phone">
+    <p class="error" id="phoneError"></p>
+    <button class="next">→</button>
+    <div class="pad"></div>
+  `;
+
+  const cc = document.getElementById('cc');
+  const num = document.getElementById('num');
+  let active = num;
+
+  function update() {
+    cc.value = cc.value.replace(/\D/g, '');
+    num.value = num.value.replace(/\D/g, '');
+    document.getElementById('phone').value = cc.value + num.value;
+    const name = document.getElementById('countryName');
+    const chosen = countries.find(c => c[0] === name.textContent);
+    if (!chosen || chosen[1] !== cc.value)
+      name.textContent = countries.find(c => c[1] === cc.value)?.[0] || 'Страна';
+  }
+
+  [cc, num].forEach(input => {
+    input.onfocus = () => active = input;
+    input.oninput = update;
+  });
+
+  const keys = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'],
+    ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], null, ['0', '+'], ['⌫', '']];
+
+  const pad = form.querySelector('.pad');
+  keys.forEach(k => {
+    if (!k) return pad.append(document.createElement('span'));
+    const b = document.createElement('button');
+    b.type = 'button';
+    const small = document.createElement('small');
+    small.textContent = k[1];
+    b.append(k[0], small);
+    b.onclick = () => {
+      if (k[0] === '⌫') {
+        if (!active.value && active === num) active = cc;
+        active.value = active.value.slice(0, -1);
+      } else if (active.value.length < active.maxLength) {
+        active.value += k[0];
+      }
+      active.focus();
+      update();
+    };
+    pad.append(b);
+  });
+
+  document.getElementById('country').onclick = () => sheet(countries.map(([name, code]) =>
+    [`${name}  +${code}`, () => {
+      document.getElementById('countryName').textContent = name;
+      cc.value = code;
+      update();
+      num.focus();
+    }]));
+
+  document.getElementById('dots').onclick = () => sheet([
+    ['Очистить номер', () => { num.value = ''; update(); }]
+  ]);
+
+  update();
+})();
