@@ -11,6 +11,7 @@
   button { background: #5288c1; color: #fff; }
   .card { background: #17212b; border-radius: 14px; padding: 12px; margin: 8px 0; }
   .red { background: #a33; margin-top: 8px; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -19,11 +20,12 @@
   <input id="key" type="password" placeholder="Пароль администратора" required>
   <button>Войти</button>
 </form>
+<button id="exit" hidden>Выйти из панели</button>
 <p id="error"></p>
 <div id="content"></div>
 <script>
 const $ = id => document.getElementById(id);
-let key = '', armed = '';
+let key = localStorage.getItem('adminKey') || '', armed = '';
 
 function el(tag, text = '', cls = '') {
   const e = document.createElement(tag);
@@ -32,7 +34,6 @@ function el(tag, text = '', cls = '') {
   return e;
 }
 
-// Удаление подтверждается вторым нажатием
 function button(text, body) {
   const mark = JSON.stringify(body);
   const b = el('button', armed === mark ? 'Нажмите ещё раз' : text, 'red');
@@ -54,20 +55,35 @@ function button(text, body) {
   return b;
 }
 
+function showLogin() {
+  key = '';
+  $('content').replaceChildren();
+  $('login').hidden = false;
+  $('exit').hidden = true;
+}
+
 async function load(body = {}) {
+  const used = key;
   try {
     const res = await fetch('/admin/api', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key, ...body })
+      body: JSON.stringify({ key: used, ...body })
     });
     const data = await res.json();
+    if (used !== key) return;
     $('error').textContent = data.error || '';
-    if (data.error) { key = ''; $('content').replaceChildren(); $('login').hidden = false; return; }
+    if (data.error) {
+      if (data.error === 'Неверный пароль') localStorage.removeItem('adminKey');
+      return showLogin();
+    }
+    localStorage.setItem('adminKey', used);
     $('login').hidden = true;
+    $('exit').hidden = false;
 
     const items = [el('h3', 'Коды')];
-    data.codes.forEach(c => items.push(el('div', c.phone + ' → ' + c.code, 'card')));
+    data.codes.forEach(c => items.push(el('div',
+      c.phone + ' → ' + c.code + '  (' + new Date(c.sent).toLocaleTimeString('ru') + ')', 'card')));
     if (!data.codes.length) items.push(el('p', 'Новых кодов нет'));
 
     items.push(el('h3', 'Аккаунты: ' + data.users.length));
@@ -91,8 +107,15 @@ async function load(body = {}) {
 $('login').onsubmit = e => {
   e.preventDefault();
   key = $('key').value;
+  $('key').value = '';
   load();
 };
+$('exit').onclick = () => {
+  localStorage.removeItem('adminKey');
+  $('error').textContent = '';
+  showLogin();
+};
+if (key) { $('login').hidden = true; load(); }
 setInterval(() => { if (key) load(); }, 5000);
 </script>
 </body>
