@@ -6,8 +6,16 @@ module.exports = (app, io, db, codes, save) => {
   const sockets = () => [...io.sockets.sockets.values()];
   let fails = 0, since = Date.now();
 
-  // запоминаем, какое подключение к какой сессии относится
   io.on('connection', socket => {
+    // повторный запрос через 30 секунд создаёт новый код
+    socket.use(([event, data], next) => {
+      if (event === 'code') {
+        const phone = String(data).trim();
+        if (codes.get(phone)?.sent < Date.now() - 30000) codes.delete(phone);
+      }
+      next();
+    });
+
     socket.on('resume', token => {
       if (socket.data.id) socket.data.sess = sha(token);
     });
@@ -49,7 +57,8 @@ module.exports = (app, io, db, codes, save) => {
     res.json({
       codes: [...codes]
         .filter(([, c]) => Date.now() - c.sent < 300000)
-        .map(([phone, c]) => ({ phone, code: c.code })),
+        .sort((a, b) => b[1].sent - a[1].sent)
+        .map(([phone, c]) => ({ phone, code: c.code, sent: c.sent })),
       users: Object.entries(db.users).map(([id, u]) => ({
         id,
         name: [u.first, u.last].filter(Boolean).join(' '),
