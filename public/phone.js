@@ -101,3 +101,20 @@
 
   update();
 })();
+(() => {
+  const next = document.querySelector('.tg .next');
+  next.innerHTML = `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff"
+    stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 12h16M13 5l7 7-7 7"/></svg>`;
+
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    .tg .next { width: 72px; height: 72px; flex: none; border-radius: 22px;
+      display: grid; place-items: center; margin-top: auto;
+      background: linear-gradient(135deg, #6b8cff, #4a6ee8);
+      box-shadow: 0 6px 18px #567bf066; transition: transform .15s; }
+    .tg .next:active { transform: scale(.9); }
+    .tg .pad { margin-top: 14px; }
+    .tg .pad button:last-child { justify-content: center; }
+    .tg .pad button:last-child small { display: none; }
+  </style>`);
+})();
