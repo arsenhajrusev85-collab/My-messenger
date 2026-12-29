@@ -8,10 +8,17 @@ const { Server } = require('socket.io');
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
+
+// подключаем chat.js к странице мессенджера
+app.get(['/', '/index.html'], (req, res) => {
+  const page = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+  res.send(page.replace('</body>', '<script src="/chat.js"></script>\n</body>'));
+});
 app.use(express.static(path.join(__dirname, 'public')));
 
 const db = { users: {}, chats: {} };
 try { Object.assign(db, JSON.parse(fs.readFileSync('data.json'))); } catch {}
+Object.values(db.chats).flat().forEach(m => { m.id ||= crypto.randomUUID(); });
 const save = () => fs.writeFileSync('data.json', JSON.stringify(db));
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const sha = t => crypto.createHash('sha256').update(String(t)).digest('hex');
@@ -47,6 +54,15 @@ function readProfile(d, myId) {
 
 io.on('connection', socket => {
   const on = (event, fn) => socket.on(event, (data, reply) => fn(data, typeof reply === 'function' ? reply : () => {}));
+
+  // кому принадлежит чат и кого уведомлять
+  const validChat = chat => chat === 'all' || (chat !== socket.data.id && has(db.users, chat));
+  const notify = (event, chat, extra) => {
+    const me = socket.data.id;
+    if (chat === 'all') return io.to('all').emit(event, { chat, ...extra });
+    io.to('u:' + me).emit(event, { chat, ...extra });
+    io.to('u:' + chat).emit(event, { chat: me, ...extra });
+  };
 
   function enter(id) {
     socket.data.id = id;
@@ -145,10 +161,11 @@ io.on('connection', socket => {
     const me = socket.data.id;
     const to = String(d?.to || '');
     const text = str(d?.text, 4000);
-    if (!me || !text || to === me || (to !== 'all' && !has(db.users, to))) return;
-    const msg = { from: me, text, time: Date.now() };
-    if (d.fwd) msg.fwd = str(d.fwd, 90);
+    if (!me || !text || !validChat(to)) return;
     const k = chatKey(me, to);
+    const msg = { id: crypto.randomUUID(), from: me, text, time: Date.now() };
+    if (d.fwd) msg.fwd = str(d.fwd, 90);
+    if (db.chats[k]?.some(m => m.id === d.reply)) msg.reply = d.reply;
     db.chats[k] = [...(db.chats[k] || []), msg].slice(-200);
     save();
     if (to === 'all') io.to('all').emit('msg', { chat: 'all', msg, users: [pub(me)] });
@@ -156,6 +173,29 @@ io.on('connection', socket => {
       io.to('u:' + me).emit('msg', { chat: to, msg, users: [pub(to)] });
       io.to('u:' + to).emit('msg', { chat: me, msg, users: [pub(me)] });
     }
+  });
+
+  on('delete', d => {
+    const me = socket.data.id;
+    const chat = String(d?.chat || '');
+    if (!me || !validChat(chat)) return;
+    const k = chatKey(me, chat);
+    const msg = db.chats[k]?.find(m => m.id === d.id);
+    if (!msg || msg.from !== me) return;
+    db.chats[k] = db.chats[k].filter(m => m !== msg);
+    save();
+    notify('deleted', chat, { id: msg.id });
+  });
+
+  on('read', chat => {
+    const me = socket.data.id;
+    chat = String(chat || '');
+    if (!me || !validChat(chat)) return;
+    const fresh = (db.chats[chatKey(me, chat)] || []).filter(m => m.from !== me && !m.read);
+    if (!fresh.length) return;
+    fresh.forEach(m => m.read = true);
+    save();
+    notify('read', chat, { reader: me });
   });
 
   socket.on('disconnect', online);
