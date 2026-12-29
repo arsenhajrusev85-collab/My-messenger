@@ -23,7 +23,7 @@
 <div id="content"></div>
 <script>
 const $ = id => document.getElementById(id);
-let key = '';
+let key = '', armed = '';
 
 function el(tag, text = '', cls = '') {
   const e = document.createElement(tag);
@@ -32,9 +32,25 @@ function el(tag, text = '', cls = '') {
   return e;
 }
 
-function button(text, question, body) {
-  const b = el('button', text, 'red');
-  b.onclick = () => { if (confirm(question)) load(body); };
+// Удаление подтверждается вторым нажатием
+function button(text, body) {
+  const mark = JSON.stringify(body);
+  const b = el('button', armed === mark ? 'Нажмите ещё раз' : text, 'red');
+  b.onclick = async () => {
+    if (armed !== mark) {
+      armed = mark;
+      b.textContent = 'Нажмите ещё раз';
+      setTimeout(() => {
+        if (armed === mark) { armed = ''; b.textContent = text; }
+      }, 6000);
+      return;
+    }
+    armed = '';
+    b.disabled = true;
+    await load(body);
+    b.disabled = false;
+    if (!$('error').textContent) $('error').textContent = 'Готово ✓';
+  };
   return b;
 }
 
@@ -60,10 +76,10 @@ async function load(body = {}) {
       card.append(el('b', u.name), el('div', u.phone + (u.username ? ' · @' + u.username : '')));
       u.sessions.forEach((s, i) => {
         const line = el('div', 'Сессия ' + (i + 1) + (s.active ? ' 🟢 активна ' : ' ⚪ не активна '));
-        line.append(button('Завершить', 'Завершить сессию?', { action: 'session', id: u.id, sess: s.sess }));
+        line.append(button('Завершить', { action: 'session', id: u.id, sess: s.sess }));
         card.append(line);
       });
-      card.append(button('Удалить аккаунт', 'Удалить аккаунт ' + u.name + ' и его переписку?', { action: 'account', id: u.id }));
+      card.append(button('Удалить аккаунт', { action: 'account', id: u.id }));
       items.push(card);
     });
     $('content').replaceChildren(...items);
