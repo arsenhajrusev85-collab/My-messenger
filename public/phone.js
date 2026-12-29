@@ -1,48 +1,24 @@
-// Поднимаем поле ввода над клавиатурой
+// ===== Высота под клавиатуру =====
 (() => {
-  const view = window.visualViewport || { height: innerHeight, offsetTop: 0, addEventListener() {} };
-  const vk = navigator.virtualKeyboard;
-  const touch = matchMedia('(pointer: coarse)').matches;
-  let full = view.height, width = innerWidth, seen = false;
-
+  const view = window.visualViewport;
+  if (!view) return;
   document.head.insertAdjacentHTML('beforeend', `<style>
     body { height: var(--vh, 100dvh); }
     .screen { top: var(--top, 0px); bottom: auto; height: var(--vh, 100dvh); }
   </style>`);
-  if (vk) vk.overlaysContent = true;
-
-  function fit() {
-    if (innerWidth !== width) { width = innerWidth; full = view.height; }
-    const typing = document.activeElement?.id === 'text';
-    if (!typing) full = Math.max(full, view.height);
-    const keyboard = vk?.boundingRect.height || 0;
-    if (keyboard) seen = true;
-
-    let height = view.height;
-    const shrunk = full - view.height > 150;
-    if (typing && touch && !shrunk) height -= seen ? keyboard : full * 0.42;
-
+  const fit = () => {
     const root = document.documentElement.style;
-    root.setProperty('--vh', height + 'px');
+    root.setProperty('--vh', view.height + 'px');
     root.setProperty('--top', view.offsetTop + 'px');
     const list = document.getElementById('messages');
-    if (typing) list.scrollTop = list.scrollHeight;
-  }
-
+    if (document.activeElement?.id === 'text') list.scrollTop = list.scrollHeight;
+  };
   view.addEventListener('resize', fit);
   view.addEventListener('scroll', fit);
-  vk?.addEventListener('geometrychange', fit);
-  document.addEventListener('focusin', () => setTimeout(fit, 350));
-  document.addEventListener('focusout', () => setTimeout(fit, 100));
-  document.getElementById('text').addEventListener('click', () => setTimeout(fit, 350));
-  // кнопка отправки не закрывает клавиатуру
-  document.querySelector('#form button:last-child').addEventListener('pointerdown', e => e.preventDefault());
-  // касание переписки закрывает клавиатуру
-  document.getElementById('messages').addEventListener('click', () => document.getElementById('text').blur());
   fit();
 })();
 
-// Экран ввода номера
+// ===== Экран ввода номера =====
 (() => {
   const countries = [['Россия', '7'], ['Казахстан', '7'], ['Узбекистан', '998'], ['Кыргызстан', '996'],
     ['Таджикистан', '992'], ['Туркменистан', '993'], ['Беларусь', '375'], ['Украина', '380'],
@@ -153,4 +129,139 @@
   ]);
 
   update();
+})();
+
+// ===== Список чатов =====
+(() => {
+  const icon = (path, size = 24) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+  const lens = icon('<circle cx="10" cy="10" r="6"/><path d="M15 15l5 5"/>');
+
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    #side { background: #181818; }
+    #side header { background: #181818; padding: 8px 10px 6px 22px; }
+    #appName { flex: 1; font-size: 21px; }
+    #tabs, #burger { display: none !important; }
+    #searchBar { display: flex; align-items: center; gap: 12px; margin: 0 11px 6px; padding: 0 16px; height: 44px; flex: none; background: #282828; border-radius: 22px; color: #999; }
+    #searchBar #search { flex: 1; min-width: 0; font-size: 16px; color: #fff; }
+    #searchBtn { display: flex; padding: 0; color: #999; order: -1; }
+    #list { padding-bottom: 96px; }
+    #list .row { padding-left: 11px; height: 71px; flex: none; }
+    #list .row:active, #list .row.active { background: #262626; }
+    #list .ava { width: 52px; height: 52px; }
+    #list .info { border: 0; padding: 0 14px 0 0; }
+    #list .name { font-weight: 500; }
+    #list .preview b { color: #eee; }
+    #list .date.new { color: #5eb5f7; }
+    #list .badge { background: #2299f0; font-weight: 600; }
+    #list .dot { border-color: #181818; }
+    #fab { right: 20px; bottom: 90px; width: 52px; height: 52px; border-radius: 16px; background: #229af0; display: grid; place-items: center; }
+    #nav { position: absolute; left: 18px; right: 18px; bottom: 10px; display: flex; padding: 4px; background: #232323f5; border-radius: 30px; box-shadow: 0 4px 16px #000a; }
+    #nav button { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; padding: 4px 0; border-radius: 26px; font-size: 12px; font-weight: 600; }
+    #nav button.sel { background: #1d2b36; color: #3ca9f5; }
+    #nav .count { position: absolute; top: 1px; left: 54%; background: #2299f0; color: #fff; border-radius: 10px; padding: 0 6px; font-size: 11px; }
+    #nav .ava { width: 24px; height: 24px; font-size: 12px; }
+  </style>`);
+
+  // поиск отдельной строкой
+  const bar = el('div', '');
+  bar.id = 'searchBar';
+  $('side').querySelector('header').after(bar);
+  bar.append($('searchBtn'), $('search'));
+  $('search').placeholder = 'Поиск чатов';
+  $('search').hidden = false;
+
+  const menu = el('button', 'icon', '⋮');
+  $('side').querySelector('header').append(menu);
+  menu.onclick = () => sheet([
+    ['👥 Общий чат', () => openChat('all')],
+    ['🗄️ Архив', () => openChat('archive')]
+  ]);
+
+  $('fab').innerHTML = icon('<path d="M12 4a8 8 0 11-4 15l-4 1 1-4a8 8 0 017-12zM12 9v6M9 12h6"/>', 28);
+
+  const nav = el('div', '');
+  nav.id = 'nav';
+  $('side').append(nav);
+  let section = 'chats';
+
+  function drawNav() {
+    const total = Object.values(unread).reduce((a, b) => a + b, 0);
+    const items = [
+      ['chats', 'Чаты', icon('<path d="M4 5h16v11H9l-5 4z"/>'), () => searchMode(false)],
+      ['contacts', 'Контакты', icon('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6 18q6-6 12 0"/>'), contacts],
+      ['settings', 'Настройки', icon('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2"/>'), settings],
+      ['profile', 'Профиль', '', () => openProfile(true)]
+    ];
+    nav.replaceChildren(...items.map(([key, label, image, action]) => {
+      const b = el('button', key === section ? 'sel' : '');
+      if (image) b.innerHTML = image;
+      else b.append(avatarEl(me.id, me.avatar, me.name));
+      b.append(label);
+      if (key === 'chats' && total) b.append(el('span', 'count', total));
+      b.onclick = action;
+      return b;
+    }));
+  }
+
+  function contacts() {
+    searchMode(false);
+    section = 'contacts';
+    drawNav();
+    socket.emit('search', '', users => {
+      if (section !== 'contacts') return;
+      users.forEach(u => people[u.id] = u);
+      found = users;
+      renderList();
+    });
+  }
+
+  function settings() {
+    sheet([
+      ['👤 Настройки профиля', () => openProfile(true)],
+      ['🚪 Выйти из аккаунта', () => sheet([
+        ['Да, выйти', () => $('logout').click()],
+        ['Отмена', () => {}]
+      ])]
+    ]);
+  }
+
+  renderList = function () {
+    if (!me) return;
+    const when = id => chats[id]?.at(-1)?.time || 0;
+    const ids = found ? found.map(u => u.id) :
+      ['archive', ...Object.keys(chats).filter(id => id !== 'archive').sort((a, b) => when(b) - when(a))];
+
+    const rows = ids.map(id => {
+      const user = found?.find(u => u.id === id);
+      const item = row(id, user && (user.username ? '@' + user.username : 'Написать сообщение'));
+      if (unread[id]) item.querySelector('.date').classList.add('new');
+      if (id === 'archive') {
+        const ava = item.querySelector('.ava');
+        ava.innerHTML = icon('<path d="M4 8h16v11H4zM3 4h18v4H3zM12 11v5M9.500 13.500L12 16l2.500-2.500"/>', 28);
+        ava.style.background = '#424242';
+      }
+      return item;
+    });
+    if (!rows.length) rows.push(el('div', 'sub empty', 'Никого не найдено'));
+    $('list').replaceChildren(...rows);
+    drawNav();
+  };
+
+  searchMode = function (on) {
+    $('search').value = '';
+    $('searchBtn').innerHTML = on ? '✕' : lens;
+    found = null;
+    section = 'chats';
+    renderList();
+    if (on) $('search').focus();
+    else $('search').blur();
+  };
+
+  let searching = false;
+  $('search').onfocus = () => { searching = true; $('searchBtn').innerHTML = '✕'; nav.hidden = $('fab').hidden = true; };
+  $('search').onblur = () => { searching = false; nav.hidden = $('fab').hidden = false; };
+  $('searchBtn').innerHTML = lens;
+  $('searchBtn').onpointerdown = e => e.preventDefault();
+  $('searchBtn').onclick = () => searchMode(!searching && !$('search').value);
+  $('fab').onclick = () => searchMode(true);
 })();
