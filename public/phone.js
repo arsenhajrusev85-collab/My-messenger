@@ -1,11 +1,31 @@
+// Подстраиваем высоту приложения под клавиатуру
+(() => {
+  const view = window.visualViewport;
+  if (!view) return;
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    body { height: var(--vh, 100dvh); }
+    .screen { top: var(--top, 0px); bottom: auto; height: var(--vh, 100dvh); }
+  </style>`);
+  const fit = () => {
+    const root = document.documentElement.style;
+    root.setProperty('--vh', view.height + 'px');
+    root.setProperty('--top', view.offsetTop + 'px');
+    const list = document.getElementById('messages');
+    if (document.activeElement?.id === 'text') list.scrollTop = list.scrollHeight;
+  };
+  view.addEventListener('resize', fit);
+  view.addEventListener('scroll', fit);
+  fit();
+})();
+
+// Экран ввода номера
 (() => {
   const countries = [['Россия', '7'], ['Казахстан', '7'], ['Узбекистан', '998'], ['Кыргызстан', '996'],
     ['Таджикистан', '992'], ['Туркменистан', '993'], ['Беларусь', '375'], ['Украина', '380'],
     ['Азербайджан', '994'], ['Армения', '374'], ['Грузия', '995'], ['Молдова', '373'],
     ['Турция', '90'], ['Германия', '49'], ['США', '1']];
 
-  const style = document.createElement('style');
-  style.textContent = `
+  document.head.insertAdjacentHTML('beforeend', `<style>
     .screen.tg { background: #212332; padding: 8px 18px 10px; gap: 0; }
     .tg > * { max-width: 360px; }
     .tg .top { text-align: right; }
@@ -18,12 +38,17 @@
     .tg input { min-width: 0; font-size: 18px; caret-color: #8e9ef0; }
     #cc { width: 52px; }
     #num { flex: 1; border-left: 1px solid #4d5068; padding-left: 12px; }
-    .tg .next { align-self: flex-end; width: 56px; height: 56px; border-radius: 16px; background: #567bf0; font-size: 28px; margin-top: 10px; }
-    .tg .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: auto; padding-top: 8px; }
+    .tg .next { align-self: flex-end; width: 72px; height: 72px; flex: none; border-radius: 22px;
+      display: grid; place-items: center; margin-top: auto;
+      background: linear-gradient(135deg, #6b8cff, #4a6ee8); box-shadow: 0 6px 18px #567bf066; }
+    .tg .next:active { transform: scale(.9); }
+    .tg .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 14px; }
     .tg .pad button { background: #313344; border-radius: 14px; height: 48px; font-size: 24px; display: flex; justify-content: space-around; align-items: center; }
     .tg .pad small { font-size: 12px; color: #85889b; width: 44px; }
-  `;
-  document.head.append(style);
+    .tg .pad button:nth-child(1) { border-top-left-radius: 28px; }
+    .tg .pad button:nth-child(3) { border-top-right-radius: 28px; }
+    .tg .pad button:last-child { justify-content: center; border-bottom-right-radius: 28px; }
+  </style>`);
 
   const form = document.getElementById('phoneScreen');
   form.classList.add('tg');
@@ -40,22 +65,23 @@
     </label>
     <input type="hidden" id="phone">
     <p class="error" id="phoneError"></p>
-    <button class="next">→</button>
+    <button class="next"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff"
+      stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M13 5l7 7-7 7"/></svg></button>
     <div class="pad"></div>
   `;
 
   const cc = document.getElementById('cc');
   const num = document.getElementById('num');
+  const countryName = document.getElementById('countryName');
   let active = num;
 
   function update() {
     cc.value = cc.value.replace(/\D/g, '');
     num.value = num.value.replace(/\D/g, '');
     document.getElementById('phone').value = cc.value + num.value;
-    const name = document.getElementById('countryName');
-    const chosen = countries.find(c => c[0] === name.textContent);
+    const chosen = countries.find(c => c[0] === countryName.textContent);
     if (!chosen || chosen[1] !== cc.value)
-      name.textContent = countries.find(c => c[1] === cc.value)?.[0] || 'Страна';
+      countryName.textContent = countries.find(c => c[1] === cc.value)?.[0] || 'Страна';
   }
 
   [cc, num].forEach(input => {
@@ -71,9 +97,12 @@
     if (!k) return pad.append(document.createElement('span'));
     const b = document.createElement('button');
     b.type = 'button';
-    const small = document.createElement('small');
-    small.textContent = k[1];
-    b.append(k[0], small);
+    b.append(k[0]);
+    if (k[0] !== '⌫') {
+      const small = document.createElement('small');
+      small.textContent = k[1];
+      b.append(small);
+    }
     b.onclick = () => {
       if (k[0] === '⌫') {
         if (!active.value && active === num) active = cc;
@@ -89,7 +118,7 @@
 
   document.getElementById('country').onclick = () => sheet(countries.map(([name, code]) =>
     [`${name}  +${code}`, () => {
-      document.getElementById('countryName').textContent = name;
+      countryName.textContent = name;
       cc.value = code;
       update();
       num.focus();
@@ -100,21 +129,4 @@
   ]);
 
   update();
-})();
-(() => {
-  const next = document.querySelector('.tg .next');
-  next.innerHTML = `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff"
-    stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M4 12h16M13 5l7 7-7 7"/></svg>`;
-
-  document.head.insertAdjacentHTML('beforeend', `<style>
-    .tg .next { width: 72px; height: 72px; flex: none; border-radius: 22px;
-      display: grid; place-items: center; margin-top: auto;
-      background: linear-gradient(135deg, #6b8cff, #4a6ee8);
-      box-shadow: 0 6px 18px #567bf066; transition: transform .15s; }
-    .tg .next:active { transform: scale(.9); }
-    .tg .pad { margin-top: 14px; }
-    .tg .pad button:last-child { justify-content: center; }
-    .tg .pad button:last-child small { display: none; }
-  </style>`);
 })();
