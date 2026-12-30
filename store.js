@@ -13,7 +13,9 @@ if (!url) {
   };
 } else {
   const { Pool } = require('pg');
-  const pool = new Pool({ connectionString: url });
+  // Supabase: шифруем соединение; его сертификат не входит в стандартный список, поэтому не проверяем
+  const ssl = /supabase/.test(url) ? { rejectUnauthorized: false } : undefined;
+  const pool = new Pool({ connectionString: url, ssl });
   pool.on('error', e => console.error('База данных:', e.message));
   let data, dirty = false, writing = null;
 
