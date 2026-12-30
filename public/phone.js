@@ -21,7 +21,7 @@
 
     let height = view.height;
     const shrunk = full - view.height > 150;
-    if (typing && touch && !shrunk) height -= seen ? keyboard : full * 0.42;
+    if (typing && touch && !shrunk) height -= seen ? keyboard : full * 0.354;
 
     const root = document.documentElement.style;
     root.setProperty('--vh', height + 'px');
