@@ -1,14 +1,13 @@
 let replying = null, shownChat = null;
 
-const svg = (path, size = 24) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
 const icons = {
-  back: svg('<path d="M20 12H4M11 5l-7 7 7 7"/>'),
-  send: svg('<path d="M12 20V4M5 11l7-7 7 7"/>'),
-  smile: svg('<circle cx="12" cy="12" r="9"/><path d="M8 14q4 4 8 0M9 9v1M15 9v1"/>', 28),
-  clip: svg('<path d="M20 11l-8 8a5 5 0 01-7-7l9-9a3.500 3.500 0 015 5l-9 9a2 2 0 01-3-3l8-8"/>', 28),
-  mark: svg('<path d="M6 3h12v18l-6-4-6 4z"/>', 26),
-  one: svg('<path d="M5 13l4 4L19 7"/>', 16),
-  two: svg('<path d="M1 13l4 4L15 7M11 16l1 1L22 7"/>', 16)
+  back: icon('back'),
+  send: icon('send'),
+  smile: icon('smile', 28),
+  clip: icon('clip', 28),
+  mark: icon('archive'),
+  one: icon('check', 16),
+  two: '<svg width="18" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 13l4 4L15 7M11 16l1 1L22 7"/></svg>'
 };
 
 const wallpaper = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" fill="none" stroke="#6c6c9c" stroke-opacity=".22" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -68,10 +67,13 @@ $('text').before(Object.assign(el('button', ''), { type: 'button', id: 'smile', 
 $('text').after($('paste'));
 
 $('form').insertAdjacentHTML('beforebegin',
-  '<div id="emoji" hidden></div><div id="replyBar" hidden><div class="quote" id="replyText"></div><button type="button" class="icon" id="replyClose">✕</button></div>');
+  '<div id="emoji" hidden></div><div id="replyBar" hidden><div class="quote" id="replyText"></div><button type="button" class="icon" id="replyClose"></button></div>');
+
+$('replyClose').innerHTML = icon('close', 20);
 
 for (const e of ['😀', '😂', '😍', '😊', '😎', '🤔', '😢', '😡', '👍', '👎', '🙏', '👏', '🔥', '❤️', '🎉', '💯']) {
-  const b = el('button', '', e);
+  const b = el('button', '');
+  b.innerHTML = emoji(e, 30);
   b.type = 'button';
   b.onpointerdown = ev => ev.preventDefault();
   b.onclick = () => $('text').setRangeText(e, $('text').selectionStart, $('text').selectionEnd, 'end');
@@ -87,7 +89,7 @@ function setReply(m) {
   replying = m;
   $('replyBar').hidden = !m;
   if (!m) return;
-  $('replyText').replaceChildren(el('b', '', authorName(m)), m.text);
+  $('replyText').replaceChildren(el('b', '', authorName(m)), ...rich(m.text));
   $('text').focus();
 }
 $('replyClose').onclick = () => setReply(null);
@@ -117,11 +119,11 @@ function bubble(m) {
   const d = el('div', 'msg' + (mine ? ' mine' : ''));
   d.dataset.id = m.id;
   if (current === 'all' && !mine) d.append(el('div', 'author', person(m.from).name));
-  if (m.fwd) d.append(el('div', 'author', '↪ Переслано от ' + m.fwd));
+  if (m.fwd) d.append(el('div', 'author', 'Переслано от ' + m.fwd));
   if (m.reply) {
     const original = chats[current].find(x => x.id === m.reply);
     const q = el('div', 'quote');
-    if (original) q.append(el('b', '', authorName(original)), original.text);
+    if (original) q.append(el('b', '', authorName(original)), ...rich(original.text));
     else q.textContent = 'Сообщение удалено';
     q.onclick = e => {
       e.stopPropagation();
@@ -140,7 +142,9 @@ function bubble(m) {
     tick.innerHTML = m.read || current === 'archive' ? icons.two : icons.one;
     foot.append(tick);
   }
-  d.append(el('span', '', m.text), foot);
+  const body = el('span', '');
+  body.append(...rich(m.text));
+  d.append(body, foot);
   d.onclick = () => actions(m);
   return d;
 }
@@ -196,17 +200,17 @@ function remove(m) {
 actions = function (m) {
   const author = m.fwd || authorName(m);
   const items = [
-    ['↩️ Ответить', () => setReply(m)],
-    ['📄 Копировать', () => navigator.clipboard.writeText(m.text)],
-    ['🗄️ Переслать в Архив', () => addArchive(m.text, author)],
-    ['↪ Переслать в чат…', () => sheet(Object.keys(chats).filter(id => id !== 'archive')
-      .map(id => [title(id), () => { socket.emit('send', { to: id, text: m.text, fwd: author }); openChat(id); }]))]
+    ['Ответить', () => setReply(m), 'reply'],
+    ['Копировать', () => navigator.clipboard.writeText(m.text), 'copy'],
+    ['Переслать в Архив', () => addArchive(m.text, author), 'archive'],
+    ['Переслать в чат…', () => sheet(Object.keys(chats).filter(id => id !== 'archive')
+      .map(id => [title(id), () => { socket.emit('send', { to: id, text: m.text, fwd: author }); openChat(id); }])), 'forward']
   ];
-  if (current === 'archive') items.push(['🗑️ Удалить', () => remove(m)]);
-  else if (m.from === me.id) items.push(['🗑️ Удалить', () => sheet([
-    ['🗑️ Удалить у всех', () => remove(m)],
+  if (current === 'archive') items.push(['Удалить', () => remove(m), 'trash']);
+  else if (m.from === me.id) items.push(['Удалить', () => sheet([
+    ['Удалить у всех', () => remove(m), 'trash'],
     ['Отмена', () => {}]
-  ])]);
+  ]), 'trash']);
   sheet(items);
 };
 

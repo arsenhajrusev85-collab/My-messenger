@@ -56,10 +56,9 @@ io.on('connection', socket => {
   const on = (event, fn) => socket.on(event, (data, reply) => fn(data, typeof reply === 'function' ? reply : () => {}));
 
   // кому принадлежит чат и кого уведомлять
-  const validChat = chat => chat === 'all' || (chat !== socket.data.id && has(db.users, chat));
+  const validChat = chat => chat !== socket.data.id && has(db.users, chat);
   const notify = (event, chat, extra) => {
     const me = socket.data.id;
-    if (chat === 'all') return io.to('all').emit(event, { chat, ...extra });
     io.to('u:' + me).emit(event, { chat, ...extra });
     io.to('u:' + chat).emit(event, { chat: me, ...extra });
   };
@@ -67,8 +66,8 @@ io.on('connection', socket => {
   function enter(id) {
     socket.data.id = id;
     socket.join(['all', 'u:' + id]);
-    const chats = { all: db.chats.all || [] };
-    const ids = new Set([id, ...chats.all.map(m => m.from)]);
+    const chats = {};
+    const ids = new Set([id]);
     for (const [k, list] of Object.entries(db.chats)) {
       const pair = k.split('|');
       if (pair.length < 2 || !pair.includes(id)) continue;
@@ -168,11 +167,8 @@ io.on('connection', socket => {
     if (db.chats[k]?.some(m => m.id === d.reply)) msg.reply = d.reply;
     db.chats[k] = [...(db.chats[k] || []), msg].slice(-200);
     save();
-    if (to === 'all') io.to('all').emit('msg', { chat: 'all', msg, users: [pub(me)] });
-    else {
-      io.to('u:' + me).emit('msg', { chat: to, msg, users: [pub(to)] });
-      io.to('u:' + to).emit('msg', { chat: me, msg, users: [pub(me)] });
-    }
+    io.to('u:' + me).emit('msg', { chat: to, msg, users: [pub(to)] });
+    io.to('u:' + to).emit('msg', { chat: me, msg, users: [pub(me)] });
   });
 
   on('delete', d => {
