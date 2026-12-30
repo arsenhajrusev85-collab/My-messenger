@@ -1,7 +1,7 @@
 const express = require('express');
 const crypto = require('crypto');
 
-module.exports = (app, io, db, codes, save) => {
+module.exports = (app, io, db, codes, save, premiumChanged) => {
   const sha = t => crypto.createHash('sha256').update(String(t)).digest('hex');
   const sockets = () => [...io.sockets.sockets.values()];
   let fails = 0, since = Date.now();
@@ -28,7 +28,7 @@ module.exports = (app, io, db, codes, save) => {
   });
 
   app.post('/admin/api', express.json(), (req, res) => {
-    const { key, action, id, sess } = req.body || {};
+    const { key, action, id, sess, days } = req.body || {};
     const secret = process.env.ADMIN_KEY || '';
     if (secret.length < 12) return res.json({ error: 'Задайте ADMIN_KEY в Render (от 12 символов)' });
     if (Date.now() - since > 900000) { fails = 0; since = Date.now(); }
@@ -43,7 +43,21 @@ module.exports = (app, io, db, codes, save) => {
       save();
     }
 
+    // days = 0 выключает Premium, иначе включает на указанное число дней
+    if (action === 'premium' && user) {
+      const n = Number(days);
+      if (Number.isFinite(n) && n >= 0 && n <= 3650) {
+        user.premiumUntil = n ? Date.now() + n * 86400000 : 0;
+        save();
+        premiumChanged(id);
+      }
+    }
+
     if (action === 'account' && user) {
+      for (const [cid, c] of Object.entries(db.channels)) {
+        c.subs = c.subs.filter(s => s !== id);
+        if (c.owner === id) { delete db.channels[cid]; delete db.chats[cid]; }
+      }
       delete db.users[id];
       for (const k of Object.keys(db.chats)) {
         if (k.split('|').includes(id)) delete db.chats[k];
@@ -64,6 +78,7 @@ module.exports = (app, io, db, codes, save) => {
         name: [u.first, u.last].filter(Boolean).join(' '),
         phone: u.phone,
         username: u.username,
+        premiumUntil: u.premiumUntil > Date.now() ? u.premiumUntil : 0,
         sessions: u.tokens.map(t => ({ sess: t, active: active.has(t) }))
       }))
     });

@@ -213,6 +213,7 @@
   function settings() {
     sheet([
       ['Настройки профиля', () => openProfile(true), 'person'],
+      ['Premium', () => openPremium(), 'star'],
       ['Выйти из аккаунта', () => sheet([
         ['Да, выйти', () => $('logout').click(), 'exit'],
         ['Отмена', () => {}]

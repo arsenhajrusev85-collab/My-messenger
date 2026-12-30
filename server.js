@@ -12,11 +12,11 @@ const io = new Server(server);
 // подключаем chat.js к странице мессенджера
 app.get(['/', '/index.html'], (req, res) => {
   const page = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
-  res.send(page.replace('</body>', '<script src="/chat.js"></script>\n</body>'));
+  res.send(page.replace('</body>', '<script src="/chat.js"></script>\n<script src="/premium.js"></script>\n</body>'));
 });
 app.use(express.static(path.join(__dirname, 'public')));
 
-const db = { users: {}, chats: {} };
+const db = { users: {}, chats: {}, channels: {} };
 try { Object.assign(db, JSON.parse(fs.readFileSync('data.json'))); } catch {}
 Object.values(db.chats).flat().forEach(m => { m.id ||= crypto.randomUUID(); });
 const save = () => fs.writeFileSync('data.json', JSON.stringify(db));
@@ -25,11 +25,26 @@ const sha = t => crypto.createHash('sha256').update(String(t)).digest('hex');
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
 const codes = new Map();
 
+// Premium действует, пока не наступил срок, заданный в админ-панели
+const FRAMES = ['', 'gold', 'neon', 'fire', 'ice'];
+const BADGES = ['', ':star:', '🔥', '❤️', '💯', ':crown:', ':diamond:'];
+const PREMIUM_EMOJI = /:(crown|diamond|star|rocket|cat|ghost|moon|bolt):/g;
+const isPremium = id => (db.users[id]?.premiumUntil || 0) > Date.now();
+const isChannel = id => has(db.channels, id);
+
 const pub = id => {
   const u = db.users[id];
-  return { id, name: [u.first, u.last].filter(Boolean).join(' '), username: u.username, avatar: u.avatar };
+  const premium = isPremium(id);
+  return { id, name: [u.first, u.last].filter(Boolean).join(' '), username: u.username, avatar: u.avatar,
+    premium, frame: premium ? u.frame || '' : '', badge: premium ? u.badge || '' : '' };
 };
-const own = id => ({ ...pub(id), first: db.users[id].first, last: db.users[id].last, phone: db.users[id].phone });
+const own = id => ({ ...pub(id), first: db.users[id].first, last: db.users[id].last, phone: db.users[id].phone,
+  premiumUntil: db.users[id].premiumUntil || 0 });
+const channelPub = id => {
+  const c = db.channels[id];
+  return { id, name: c.name, username: '', avatar: '', channel: true, owner: c.owner, subs: c.subs.length };
+};
+const card = id => isChannel(id) ? channelPub(id) : pub(id);
 const chatKey = (a, b) => b === 'all' ? 'all' : [a, b].sort().join('|');
 const online = () => io.emit('online', [...new Set([...io.sockets.sockets.values()].map(s => s.data.id).filter(Boolean))]);
 
@@ -57,6 +72,7 @@ io.on('connection', socket => {
 
   // кому принадлежит чат и кого уведомлять
   const validChat = chat => chat !== socket.data.id && has(db.users, chat);
+  const ownsChannel = chat => isChannel(chat) && db.channels[chat].owner === socket.data.id;
   const notify = (event, chat, extra) => {
     const me = socket.data.id;
     io.to('u:' + me).emit(event, { chat, ...extra });
@@ -77,6 +93,12 @@ io.on('connection', socket => {
     }
     const people = {};
     ids.forEach(i => { if (has(db.users, i)) people[i] = pub(i); });
+    for (const [cid, c] of Object.entries(db.channels)) {
+      if (c.owner !== id && !c.subs.includes(id)) continue;
+      socket.join('c:' + cid);
+      chats[cid] = db.chats[cid] || [];
+      people[cid] = channelPub(cid);
+    }
     online();
     return { me: own(id), chats, people };
   }
@@ -152,21 +174,60 @@ io.on('connection', socket => {
   on('search', (q, reply) => {
     if (!socket.data.id) return;
     q = str(q, 40).toLowerCase().replace(/^@/, '');
-    reply(Object.keys(db.users).filter(id => id !== socket.data.id).map(pub)
-      .filter(u => u.username.includes(q) || u.name.toLowerCase().includes(q)).slice(0, 20));
+    const match = u => u.username.includes(q) || u.name.toLowerCase().includes(q);
+    const users = Object.keys(db.users).filter(id => id !== socket.data.id).map(pub).filter(match);
+    reply([...users, ...Object.keys(db.channels).map(channelPub).filter(match)].slice(0, 20));
+  });
+
+  on('decorate', (d, reply) => {
+    const id = socket.data.id;
+    if (!id || !isPremium(id)) return reply({ error: 'Нужен Premium' });
+    if (!FRAMES.includes(d?.frame) || !BADGES.includes(d?.badge)) return reply({ error: 'Нет такого украшения' });
+    Object.assign(db.users[id], { frame: d.frame, badge: d.badge });
+    save();
+    io.to('all').emit('user', pub(id));
+    reply({ me: own(id) });
+  });
+
+  on('newChannel', (name, reply) => {
+    const id = socket.data.id;
+    name = str(name, 40);
+    if (!id || !isPremium(id)) return reply({ error: 'Нужен Premium' });
+    if (!name) return reply({ error: 'Введите название' });
+    if (Object.values(db.channels).some(c => c.owner === id)) return reply({ error: 'У вас уже есть канал' });
+    const cid = '#' + crypto.randomUUID();
+    db.channels[cid] = { name, owner: id, subs: [] };
+    save();
+    io.in('u:' + id).socketsJoin('c:' + cid);
+    io.to('u:' + id).emit('channel', { channel: channelPub(cid), messages: [] });
+    reply({ id: cid });
+  });
+
+  on('join', (cid, reply) => {
+    const id = socket.data.id;
+    cid = String(cid || '');
+    if (!id || !isChannel(cid)) return reply({ error: 'Канал не найден' });
+    const c = db.channels[cid];
+    if (c.owner !== id && !c.subs.includes(id)) { c.subs.push(id); save(); }
+    socket.join('c:' + cid);
+    reply({ channel: channelPub(cid), messages: db.chats[cid] || [] });
   });
 
   on('send', d => {
     const me = socket.data.id;
     const to = String(d?.to || '');
     const text = str(d?.text, 4000);
-    if (!me || !text || !validChat(to)) return;
-    const k = chatKey(me, to);
-    const msg = { id: crypto.randomUUID(), from: me, text, time: Date.now() };
+    if (!me || !text) return;
+    const channel = ownsChannel(to);
+    if (channel ? !isPremium(me) : !validChat(to)) return;
+    const k = channel ? to : chatKey(me, to);
+    const msg = { id: crypto.randomUUID(), from: channel ? to : me, text, time: Date.now() };
+    if (!isPremium(me)) msg.text = text.replace(PREMIUM_EMOJI, '$1');
     if (d.fwd) msg.fwd = str(d.fwd, 90);
     if (db.chats[k]?.some(m => m.id === d.reply)) msg.reply = d.reply;
     db.chats[k] = [...(db.chats[k] || []), msg].slice(-200);
     save();
+    if (channel) return io.to('c:' + to).emit('msg', { chat: to, msg, users: [channelPub(to)] });
     io.to('u:' + me).emit('msg', { chat: to, msg, users: [pub(to)] });
     io.to('u:' + to).emit('msg', { chat: me, msg, users: [pub(me)] });
   });
@@ -174,12 +235,14 @@ io.on('connection', socket => {
   on('delete', d => {
     const me = socket.data.id;
     const chat = String(d?.chat || '');
-    if (!me || !validChat(chat)) return;
-    const k = chatKey(me, chat);
+    const channel = ownsChannel(chat);
+    if (!me || !(channel || validChat(chat))) return;
+    const k = channel ? chat : chatKey(me, chat);
     const msg = db.chats[k]?.find(m => m.id === d.id);
-    if (!msg || msg.from !== me) return;
+    if (!msg || msg.from !== (channel ? chat : me)) return;
     db.chats[k] = db.chats[k].filter(m => m !== msg);
     save();
+    if (channel) return io.to('c:' + chat).emit('deleted', { chat, id: msg.id });
     notify('deleted', chat, { id: msg.id });
   });
 
@@ -197,7 +260,22 @@ io.on('connection', socket => {
   socket.on('disconnect', online);
 });
 
-require('./admin')(app, io, db, codes, save);
+// Сообщаем всем, что Premium пользователя изменился
+const premiumChanged = id => {
+  io.to('all').emit('user', pub(id));
+  io.to('u:' + id).emit('premium', own(id));
+};
+
+// Отключаем закончившийся Premium
+setInterval(() => {
+  const expired = Object.keys(db.users).filter(id => db.users[id].premiumUntil && !isPremium(id));
+  if (!expired.length) return;
+  expired.forEach(id => db.users[id].premiumUntil = 0);
+  save();
+  expired.forEach(premiumChanged);
+}, 5000);
+
+require('./admin')(app, io, db, codes, save, premiumChanged);
 require('./pwa')(app);
 
 server.listen(process.env.PORT || 3000);

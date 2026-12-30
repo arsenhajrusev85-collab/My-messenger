@@ -26,6 +26,7 @@ const PATHS = {
   copy: '<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 5a2 2 0 00-2-2H7a4 4 0 00-4 4v7a2 2 0 002 2"/>',
   check: '<path d="M5 13l4.500 4.500L19 7"/>',
   erase: '<path d="M9 5h9a3 3 0 013 3v8a3 3 0 01-3 3H9l-6-7z"/><path d="M11 9.500l5 5M16 9.500l-5 5"/>',
+  star: '<path d="M12 3l2.700 5.600 6.100.800-4.500 4.200 1.100 6.100L12 16.800l-5.400 2.900 1.100-6.100-4.500-4.200 6.100-.800z"/>',
   shield: '<path d="M12 3l8 3v5c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10V6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/>'
 };
 
@@ -57,6 +58,19 @@ const EMOJI = (() => {
     '💯': '<g fill="none" stroke="#ff4d5f" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l3-2v13"/><ellipse cx="14" cy="13.500" rx="4" ry="6.500"/><ellipse cx="25" cy="13.500" rx="4" ry="6.500"/><path d="M5 25q11-3 23-1M9 29q8-2 16-1"/></g>'
   };
 })();
+
+// Эмодзи только для Premium
+const PREMIUM_EMOJI = {
+  ':crown:': '<path d="M4 25L2 8l8 7 6-11 6 11 8-7-2 17z" fill="#ffc83d"/><rect x="4" y="25" width="24" height="4" rx="2" fill="#e89b12"/>',
+  ':diamond:': '<path d="M8 5h16l6 8-14 16L2 13z" fill="#5ac8fa"/><path d="M2 13h28M11 13l5 16 5-16-5-8z" fill="none" stroke="#fff" stroke-width="1.500" stroke-linejoin="round"/>',
+  ':star:': '<path d="M16 2l4 9 10 1-7.500 7 2 10-8.500-5-8.500 5 2-10L2 12l10-1z" fill="#ffd45c"/>',
+  ':rocket:': '<path d="M16 2c7 5 8 14 5 21H11C8 16 9 7 16 2z" fill="#eef1f7"/><circle cx="16" cy="12" r="3.500" fill="#5b8cff"/><path d="M11 16l-6 9 7-2zM21 16l6 9-7-2z" fill="#ff4d6d"/><path d="M12 24l4 7 4-7z" fill="#ff9f1c"/>',
+  ':cat:': '<path d="M4 3l8 6h8l8-6v15c0 7-5 11-12 11S4 25 4 18z" fill="#f5a623"/><circle cx="11" cy="17" r="2" fill="#2b1a0a"/><circle cx="21" cy="17" r="2" fill="#2b1a0a"/><path d="M14 21h4l-2 2.500z" fill="#ff6b81"/>',
+  ':ghost:': '<path d="M5 29V14C5 7 10 3 16 3s11 4 11 11v15l-4-3-3.500 3-3.500-3-3.500 3L9 26z" fill="#cfd6ff"/><circle cx="12" cy="13" r="2.500" fill="#263047"/><circle cx="20" cy="13" r="2.500" fill="#263047"/>',
+  ':moon:': '<path d="M21 3a14 14 0 108 19A12 12 0 0121 3z" fill="#ffe08a"/>',
+  ':bolt:': '<path d="M19 2L5 18h8l-2 12 15-18h-9z" fill="#ffd21f"/>'
+};
+Object.assign(EMOJI, PREMIUM_EMOJI);
 
 const emoji = (e, size = 20) => `<svg class="emo" width="${size}" height="${size}" viewBox="0 0 32 32" role="img" aria-label="${e}">${EMOJI[e]}</svg>`;
 const emojiSplit = new RegExp(`(${Object.keys(EMOJI).map(e => e.replace('\uFE0F', '')).join('|')})\uFE0F?`, 'u');
