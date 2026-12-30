@@ -1,20 +1,43 @@
 // ===== Высота под клавиатуру =====
+// Некоторые приложения-обёртки (WebView) не сообщают о клавиатуре, поэтому есть запасной расчёт
 (() => {
-  const view = window.visualViewport;
-  if (!view) return;
+  const view = window.visualViewport || { height: innerHeight, offsetTop: 0, addEventListener() {} };
+  const vk = navigator.virtualKeyboard;
+  const touch = matchMedia('(pointer: coarse)').matches;
+  let full = view.height, width = innerWidth, seen = false;
+
   document.head.insertAdjacentHTML('beforeend', `<style>
     body { height: var(--vh, 100dvh); }
     .screen { top: var(--top, 0px); bottom: auto; height: var(--vh, 100dvh); }
   </style>`);
-  const fit = () => {
+  if (vk) vk.overlaysContent = true;
+
+  function fit() {
+    if (innerWidth !== width) { width = innerWidth; full = view.height; }
+    const typing = document.activeElement?.id === 'text';
+    if (!typing) full = Math.max(full, view.height);
+    const keyboard = vk?.boundingRect.height || 0;
+    if (keyboard) seen = true;
+
+    let height = view.height;
+    const shrunk = full - view.height > 150;
+    if (typing && touch && !shrunk) height -= seen ? keyboard : full * 0.42;
+
     const root = document.documentElement.style;
-    root.setProperty('--vh', view.height + 'px');
+    root.setProperty('--vh', height + 'px');
     root.setProperty('--top', view.offsetTop + 'px');
     const list = document.getElementById('messages');
-    if (document.activeElement?.id === 'text') list.scrollTop = list.scrollHeight;
-  };
+    if (typing) list.scrollTop = list.scrollHeight;
+  }
+
   view.addEventListener('resize', fit);
   view.addEventListener('scroll', fit);
+  vk?.addEventListener('geometrychange', fit);
+  document.addEventListener('focusin', () => setTimeout(fit, 350));
+  document.addEventListener('focusout', () => setTimeout(fit, 100));
+  document.getElementById('text').addEventListener('click', () => setTimeout(fit, 350));
+  // касание переписки закрывает клавиатуру
+  document.getElementById('messages').addEventListener('click', () => document.getElementById('text').blur());
   fit();
 })();
 
