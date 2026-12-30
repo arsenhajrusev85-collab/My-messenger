@@ -12,10 +12,19 @@
   .card { background: #17212b; border-radius: 14px; padding: 12px; margin: 8px 0; }
   .red { background: #a33; margin-top: 8px; }
   [hidden] { display: none !important; }
+  body { background: #0f1218; color: #eef1f7; }
+  input, button { border-radius: 18px; }
+  input { background: #171b24; color: #eef1f7; border: 1px solid #2b3244; }
+  button { background: #5b8cff; cursor: pointer; }
+  .card { background: #171b24; border: 1px solid #2b3244; border-radius: 24px; padding: 16px; }
+  .red { background: #b7404f; }
+  .ic { vertical-align: -6px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #5a6274; margin-right: 8px; }
+  .dot.on { background: #4fd18b; }
 </style>
 </head>
 <body>
-<h2>🛡️ Админ-панель</h2>
+<h2><span data-icon="shield" data-size="28"></span> Админ-панель</h2>
 <form id="login">
   <input id="key" type="password" placeholder="Пароль администратора" required>
   <button>Войти</button>
@@ -23,6 +32,7 @@
 <button id="exit" hidden>Выйти из панели</button>
 <p id="error"></p>
 <div id="content"></div>
+<script src="/icons.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 let key = localStorage.getItem('adminKey') || '', armed = '';
@@ -50,7 +60,7 @@ function button(text, body) {
     b.disabled = true;
     await load(body);
     b.disabled = false;
-    if (!$('error').textContent) $('error').textContent = 'Готово ✓';
+    if (!$('error').textContent) $('error').textContent = 'Готово';
   };
   return b;
 }
@@ -91,7 +101,8 @@ async function load(body = {}) {
       const card = el('div', '', 'card');
       card.append(el('b', u.name), el('div', u.phone + (u.username ? ' · @' + u.username : '')));
       u.sessions.forEach((s, i) => {
-        const line = el('div', 'Сессия ' + (i + 1) + (s.active ? ' 🟢 активна ' : ' ⚪ не активна '));
+        const line = el('div', 'Сессия ' + (i + 1) + (s.active ? ' активна ' : ' не активна '));
+        line.prepend(el('span', '', s.active ? 'dot on' : 'dot'));
         line.append(button('Завершить', { action: 'session', id: u.id, sess: s.sess }));
         card.append(line);
       });

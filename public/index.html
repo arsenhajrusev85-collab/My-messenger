@@ -58,10 +58,10 @@
 </style>
 </head>
 <body>
-<div class="screen auth on" id="load"><div class="logo">✈️</div><p>Подключение…</p></div>
+<div class="screen auth on" id="load"><div class="logo"><span data-icon="plane" data-size="48"></span></div><p>Подключение…</p></div>
 
 <form class="screen auth" id="phoneScreen">
-  <div class="logo">📱</div>
+  <div class="logo"><span data-icon="phone" data-size="48"></span></div>
   <h2>Ваш телефон</h2>
   <p class="sub">Введите номер с кодом страны</p>
   <input class="field" id="phone" type="tel" placeholder="+7 900 000 00 00" required>
@@ -70,7 +70,7 @@
 </form>
 
 <form class="screen auth" id="codeScreen">
-  <div class="logo">💬</div>
+  <div class="logo"><span data-icon="chat" data-size="48"></span></div>
   <h2>Введите код</h2>
   <p class="sub">SMS не отправляется. Спросите код у администратора мессенджера.</p>
   <input class="field" id="code" inputmode="numeric" maxlength="5" placeholder="•••••" required>
@@ -80,10 +80,10 @@
 </form>
 
 <form class="screen auth" id="profileScreen">
-  <button type="button" class="link" id="closeProfile">← Назад</button>
+  <button type="button" class="link" id="closeProfile"><span data-icon="back" data-size="18"></span> Назад</button>
   <h2 id="profileTitle"></h2>
   <p class="sub" id="myPhone"></p>
-  <button type="button" id="photo" style="width:120px">📷</button>
+  <button type="button" id="photo" style="width:120px"><span data-icon="camera" data-size="44"></span></button>
   <input class="field" id="first" placeholder="Имя" maxlength="40" required>
   <input class="field" id="last" placeholder="Фамилия (необязательно)" maxlength="40">
   <input class="field" id="username" placeholder="Юзернейм (необязательно)" maxlength="32" autocapitalize="off" autocomplete="off" spellcheck="false">
@@ -98,27 +98,33 @@
 <div class="screen" id="app">
   <div id="side">
     <header>
-      <button class="icon" id="settings">⚙️</button>
-      <input class="field" id="search" placeholder="🔍 Имя или @юзернейм">
+      <b id="appName">Мессенджер</b>
+      <button class="icon" id="settings" hidden><span data-icon="gear" data-size="24"></span></button>
     </header>
+    <div id="searchBar">
+      <button type="button" id="searchBtn"><span data-icon="search" data-size="24"></span></button>
+      <input id="search" placeholder="Поиск чатов">
+    </div>
     <div id="list"></div>
+    <button type="button" id="fab" title="Новое сообщение"></button>
   </div>
   <div id="chat">
     <header>
-      <button class="icon" id="back">←</button>
+      <button class="icon" id="back"><span data-icon="back" data-size="24"></span></button>
       <div class="info"><div id="title"></div><div class="sub" id="status"></div></div>
     </header>
     <div id="messages"></div>
     <form id="form">
-      <button type="button" class="icon" id="paste">📋</button>
+      <button type="button" class="icon" id="paste"><span data-icon="clip" data-size="24"></span></button>
       <textarea class="field" id="text" placeholder="Сообщение" maxlength="4000"></textarea>
-      <button class="icon">➤</button>
+      <button class="icon"><span data-icon="send" data-size="24"></span></button>
     </form>
   </div>
 </div>
 <div id="sheet"><div id="menu"></div></div>
 
 <script src="/socket.io/socket.io.js"></script>
+<script src="/icons.js"></script>
 <script>
 const socket = io();
 const $ = id => document.getElementById(id);
@@ -191,7 +197,7 @@ $('codeScreen').onsubmit = e => {
 // Профиль
 function setPhoto(src) {
   avatar = src;
-  if (!src) return $('photo').replaceChildren('📷');
+  if (!src) return $('photo').innerHTML = icon('camera', 44);
   const img = el('img', '');
   img.src = src;
   $('photo').replaceChildren(img);
@@ -216,14 +222,14 @@ $('username').oninput = () => {
   if (name) socket.emit('check', name, error => {
     if (name !== $('username').value) return;
     $('userStatus').className = error ? 'error' : 'sub ok';
-    $('userStatus').textContent = error || '@' + name + ' свободен ✓';
+    $('userStatus').textContent = error || '@' + name + ' свободен';
   });
 };
 
 $('photo').onclick = () => sheet([
-  ['🖼️ Выбрать из галереи', () => $('gallery').click()],
-  ['📸 Сфотографировать', () => $('camera').click()],
-  ['🗑️ Убрать фото', () => setPhoto('')]
+  ['Выбрать из галереи', () => $('gallery').click(), 'image'],
+  ['Сфотографировать', () => $('camera').click(), 'camera'],
+  ['Убрать фото', () => setPhoto(''), 'trash']
 ]);
 
 // Обрезаем фото до квадрата 256×256
@@ -271,7 +277,8 @@ function avatarEl(id) {
     img.src = src;
     box.append(img);
   } else {
-    box.textContent = id === 'archive' ? '🗄️' : id === 'all' ? '👥' : title(id)[0].toUpperCase();
+    if (id === 'archive' || id === 'all') box.innerHTML = icon(id === 'all' ? 'people' : 'archive', 28);
+    else box.textContent = title(id)[0].toUpperCase();
     const hue = [...id].reduce((s, c) => s + c.charCodeAt(0) * 37, 0) % 360;
     box.style.background = `hsl(${hue} 50% 45%)`;
   }
@@ -280,9 +287,14 @@ function avatarEl(id) {
 
 function row(id, sub) {
   const b = el('button', 'row' + (id === current ? ' active' : ''));
-  const info = el('div', 'info');
-  info.append(el('div', '', title(id) + (online.includes(id) ? ' 🟢' : '')), el('div', 'sub', sub));
-  b.append(avatarEl(id), info);
+  const info = el('div', 'info'), top = el('div', 'top-line'), preview = el('div', 'preview');
+  const last = chats[id]?.at(-1);
+  top.append(el('span', 'name', title(id)), el('span', 'date', last ? time(last.time).slice(0, 5) : ''));
+  preview.append(...rich(sub || last?.text || (id === 'archive' ? 'Ваши важные заметки' : 'Нет сообщений')));
+  info.append(top, preview);
+  const ava = avatarEl(id);
+  if (online.includes(id)) ava.append(el('span', 'dot'));
+  b.append(ava, info);
   if (unread[id]) b.append(el('span', 'badge', unread[id]));
   b.onclick = () => openChat(id);
   return b;
@@ -312,7 +324,7 @@ function renderChat() {
   $('messages').replaceChildren(...(chats[current] || []).map(m => {
     const d = el('div', 'msg' + (m.from === me.id ? ' mine' : ''));
     if (current === 'all' && m.from !== me.id) d.append(el('div', 'author', person(m.from).name));
-    if (m.fwd) d.append(el('div', 'author', '↪ Переслано от ' + m.fwd));
+    if (m.fwd) d.append(el('div', 'author', 'Переслано от ' + m.fwd));
     d.append(el('div', '', m.text), el('div', 'time', time(m.time)));
     d.onclick = () => actions(m);
     return d;
@@ -340,8 +352,9 @@ function addArchive(text, fwd) {
 }
 
 function sheet(items) {
-  $('menu').replaceChildren(...items.map(([label, fn]) => {
+  $('menu').replaceChildren(...items.map(([label, fn, name]) => {
     const b = el('button', '', label);
+    if (name) b.insertAdjacentHTML('afterbegin', icon(name, 22));
     b.type = 'button';
     b.onclick = e => { e.stopPropagation(); $('sheet').style.display = 'none'; fn(); };
     return b;
@@ -352,15 +365,15 @@ function sheet(items) {
 function actions(m) {
   const author = m.fwd || person(m.from).name;
   const items = [
-    ['🗄️ Переслать в Архив', () => addArchive(m.text, author)],
-    ['↪ Переслать в чат…', () => sheet(Object.keys(chats).filter(id => id !== 'archive')
-      .map(id => [title(id), () => { socket.emit('send', { to: id, text: m.text, fwd: author }); openChat(id); }]))],
-    ['📄 Копировать', () => navigator.clipboard.writeText(m.text)]
+    ['Переслать в Архив', () => addArchive(m.text, author), 'archive'],
+    ['Переслать в чат…', () => sheet(Object.keys(chats).filter(id => id !== 'archive')
+      .map(id => [title(id), () => { socket.emit('send', { to: id, text: m.text, fwd: author }); openChat(id); }])), 'forward'],
+    ['Копировать', () => navigator.clipboard.writeText(m.text), 'copy']
   ];
-  if (current === 'archive') items.push(['🗑️ Удалить', () => {
+  if (current === 'archive') items.push(['Удалить', () => {
     chats.archive.splice(chats.archive.indexOf(m), 1);
     saveArchive(); renderList(); renderChat();
-  }]);
+  }, 'trash']);
   sheet(items);
 }
 
@@ -426,5 +439,6 @@ socket.on('online', list => {
 });
 </script>
 <script src="/phone.js"></script>
+<link rel="stylesheet" href="/theme.css">
 </body>
 </html>

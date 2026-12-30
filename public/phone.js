@@ -53,20 +53,19 @@
   const form = document.getElementById('phoneScreen');
   form.classList.add('tg');
   form.innerHTML = `
-    <div class="top"><button type="button" id="dots">⋮</button></div>
+    <div class="top"><button type="button" id="dots">${icon('more')}</button></div>
     <h2>Номер телефона</h2>
     <p class="sub">Проверьте код страны и введите свой номер телефона.</p>
-    <button type="button" class="box" id="country"><span id="countryName" style="flex:1">Россия</span>›</button>
+    <button type="button" class="box" id="country"><span id="countryName" style="flex:1">Россия</span>${icon('chevron', 20)}</button>
     <label class="box phonebox">
       <span class="label">Номер телефона</span>
       +<input id="cc" value="7" inputmode="none" maxlength="4">
       <input id="num" inputmode="none" maxlength="12">
-      📞
+      ${icon('phone', 22)}
     </label>
     <input type="hidden" id="phone">
     <p class="error" id="phoneError"></p>
-    <button class="next"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff"
-      stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M13 5l7 7-7 7"/></svg></button>
+    <button class="next">${icon('next', 32)}</button>
     <div class="pad"></div>
   `;
 
@@ -90,21 +89,22 @@
   });
 
   const keys = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'],
-    ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], null, ['0', '+'], ['⌫', '']];
+    ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], null, ['0', '+'], ['erase', '']];
 
   const pad = form.querySelector('.pad');
   keys.forEach(k => {
     if (!k) return pad.append(document.createElement('span'));
     const b = document.createElement('button');
     b.type = 'button';
-    b.append(k[0]);
-    if (k[0] !== '⌫') {
+    if (k[0] === 'erase') b.innerHTML = icon('erase', 28);
+    else {
+      b.append(k[0]);
       const small = document.createElement('small');
       small.textContent = k[1];
       b.append(small);
     }
     b.onclick = () => {
-      if (k[0] === '⌫') {
+      if (k[0] === 'erase') {
         if (!active.value && active === num) active = cc;
         active.value = active.value.slice(0, -1);
       } else if (active.value.length < active.maxLength) {
@@ -133,51 +133,23 @@
 
 // ===== Список чатов =====
 (() => {
-  const icon = (path, size = 24) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
-  const lens = icon('<circle cx="10" cy="10" r="6"/><path d="M15 15l5 5"/>');
+  const lens = icon('search', 22);
 
   document.head.insertAdjacentHTML('beforeend', `<style>
-    #side { background: #181818; }
-    #side header { background: #181818; padding: 8px 10px 6px 22px; }
-    #appName { flex: 1; font-size: 21px; }
     #tabs, #burger { display: none !important; }
-    #searchBar { display: flex; align-items: center; gap: 12px; margin: 0 11px 6px; padding: 0 16px; height: 44px; flex: none; background: #282828; border-radius: 22px; color: #999; }
-    #searchBar #search { flex: 1; min-width: 0; font-size: 16px; color: #fff; }
-    #searchBtn { display: flex; padding: 0; color: #999; order: -1; }
-    #list { padding-bottom: 96px; }
-    #list .row { padding-left: 11px; height: 71px; flex: none; }
-    #list .row:active, #list .row.active { background: #262626; }
-    #list .ava { width: 52px; height: 52px; }
-    #list .info { border: 0; padding: 0 14px 0 0; }
-    #list .name { font-weight: 500; }
-    #list .preview b { color: #eee; }
-    #list .date.new { color: #5eb5f7; }
-    #list .badge { background: #2299f0; font-weight: 600; }
-    #list .dot { border-color: #181818; }
-    #fab { right: 20px; bottom: 90px; width: 52px; height: 52px; border-radius: 16px; background: #229af0; display: grid; place-items: center; }
-    #nav { position: absolute; left: 18px; right: 18px; bottom: 10px; display: flex; padding: 4px; background: #232323f5; border-radius: 30px; box-shadow: 0 4px 16px #000a; }
-    #nav button { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; padding: 4px 0; border-radius: 26px; font-size: 12px; font-weight: 600; }
-    #nav button.sel { background: #1d2b36; color: #3ca9f5; }
-    #nav .count { position: absolute; top: 1px; left: 54%; background: #2299f0; color: #fff; border-radius: 10px; padding: 0 6px; font-size: 11px; }
-    #nav .ava { width: 24px; height: 24px; font-size: 12px; }
+    #nav { position: absolute; display: flex; }
+    #nav button { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; font-size: 12px; font-weight: 600; }
+    #nav .count { position: absolute; top: 1px; left: 54%; background: #5b8cff; color: #fff; border-radius: 10px; padding: 0 6px; font-size: 11px; }
   </style>`);
 
-  // поиск отдельной строкой
-  const bar = el('div', '');
-  bar.id = 'searchBar';
-  $('side').querySelector('header').after(bar);
-  bar.append($('searchBtn'), $('search'));
-  $('search').placeholder = 'Поиск чатов';
-  $('search').hidden = false;
-
-  const menu = el('button', 'icon', '⋮');
+  const menu = el('button', 'icon');
+  menu.innerHTML = icon('more');
   $('side').querySelector('header').append(menu);
   menu.onclick = () => sheet([
-    ['👥 Общий чат', () => openChat('all')],
-    ['🗄️ Архив', () => openChat('archive')]
+    ['Архив', () => openChat('archive'), 'archive']
   ]);
 
-  $('fab').innerHTML = icon('<path d="M12 4a8 8 0 11-4 15l-4 1 1-4a8 8 0 017-12zM12 9v6M9 12h6"/>', 28);
+  $('fab').innerHTML = icon('compose', 28);
 
   const nav = el('div', '');
   nav.id = 'nav';
@@ -187,9 +159,9 @@
   function drawNav() {
     const total = Object.values(unread).reduce((a, b) => a + b, 0);
     const items = [
-      ['chats', 'Чаты', icon('<path d="M4 5h16v11H9l-5 4z"/>'), () => searchMode(false)],
-      ['contacts', 'Контакты', icon('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6 18q6-6 12 0"/>'), contacts],
-      ['settings', 'Настройки', icon('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2"/>'), settings],
+      ['chats', 'Чаты', icon('chat'), () => searchMode(false)],
+      ['contacts', 'Контакты', icon('people'), contacts],
+      ['settings', 'Настройки', icon('gear'), settings],
       ['profile', 'Профиль', '', () => openProfile(true)]
     ];
     nav.replaceChildren(...items.map(([key, label, image, action]) => {
@@ -217,11 +189,11 @@
 
   function settings() {
     sheet([
-      ['👤 Настройки профиля', () => openProfile(true)],
-      ['🚪 Выйти из аккаунта', () => sheet([
-        ['Да, выйти', () => $('logout').click()],
+      ['Настройки профиля', () => openProfile(true), 'person'],
+      ['Выйти из аккаунта', () => sheet([
+        ['Да, выйти', () => $('logout').click(), 'exit'],
         ['Отмена', () => {}]
-      ])]
+      ]), 'exit']
     ]);
   }
 
@@ -235,11 +207,6 @@
       const user = found?.find(u => u.id === id);
       const item = row(id, user && (user.username ? '@' + user.username : 'Написать сообщение'));
       if (unread[id]) item.querySelector('.date').classList.add('new');
-      if (id === 'archive') {
-        const ava = item.querySelector('.ava');
-        ava.innerHTML = icon('<path d="M4 8h16v11H4zM3 4h18v4H3zM12 11v5M9.500 13.500L12 16l2.500-2.500"/>', 28);
-        ava.style.background = '#424242';
-      }
       return item;
     });
     if (!rows.length) rows.push(el('div', 'sub empty', 'Никого не найдено'));
@@ -249,7 +216,7 @@
 
   searchMode = function (on) {
     $('search').value = '';
-    $('searchBtn').innerHTML = on ? '✕' : lens;
+    $('searchBtn').innerHTML = on ? icon('close', 22) : lens;
     found = null;
     section = 'chats';
     renderList();
@@ -258,7 +225,7 @@
   };
 
   let searching = false;
-  $('search').onfocus = () => { searching = true; $('searchBtn').innerHTML = '✕'; nav.hidden = $('fab').hidden = true; };
+  $('search').onfocus = () => { searching = true; $('searchBtn').innerHTML = icon('close', 22); nav.hidden = $('fab').hidden = true; };
   $('search').onblur = () => { searching = false; nav.hidden = $('fab').hidden = false; };
   $('searchBtn').innerHTML = lens;
   $('searchBtn').onpointerdown = e => e.preventDefault();
