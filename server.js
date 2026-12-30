@@ -1,6 +1,7 @@
 const express = require('express');
 const http = require('http');
 const fs = require('fs');
+const store = require('./store');
 const crypto = require('crypto');
 const path = require('path');
 const { Server } = require('socket.io');
@@ -17,9 +18,7 @@ app.get(['/', '/index.html'], (req, res) => {
 app.use(express.static(path.join(__dirname, 'public')));
 
 const db = { users: {}, chats: {}, channels: {} };
-try { Object.assign(db, JSON.parse(fs.readFileSync('data.json'))); } catch {}
-Object.values(db.chats).flat().forEach(m => { m.id ||= crypto.randomUUID(); });
-const save = () => fs.writeFileSync('data.json', JSON.stringify(db));
+const save = () => store.save(db);
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const sha = t => crypto.createHash('sha256').update(String(t)).digest('hex');
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
@@ -278,4 +277,12 @@ setInterval(() => {
 require('./admin')(app, io, db, codes, save, premiumChanged);
 require('./pwa')(app);
 
-server.listen(process.env.PORT || 3000);
+// сначала читаем базу, потом принимаем пользователей
+store.load().then(saved => {
+  Object.assign(db, saved);
+  Object.values(db.chats).flat().forEach(m => { m.id ||= crypto.randomUUID(); });
+  server.listen(process.env.PORT || 3000);
+}).catch(e => {
+  console.error('Нет связи с базой данных:', e.message);
+  process.exit(1);
+});
