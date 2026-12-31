@@ -33,16 +33,93 @@ function plusMenu() {
   $('side').append(back);
 }
 
+// выбор перед созданием: публичный с юзернеймом или частный по ссылке
+function accessPicker() {
+  let type = 'public', checked = '';
+  const choices = el('div', 'choices');
+  const username = el('input', 'field');
+  username.placeholder = '@юзернейм';
+  username.maxLength = 32;
+  username.autocapitalize = 'off';
+  const hint = el('p', 'sub');
+  const buttons = [['public', 'Публичный'], ['private', 'По ссылке']].map(([key, label]) => {
+    const b = button(label, () => { type = key; draw(); }, 'choice');
+    b.dataset.type = key;
+    return b;
+  });
+  choices.append(...buttons);
+  function draw() {
+    buttons.forEach(b => b.classList.toggle('sel', b.dataset.type === type));
+    username.hidden = type !== 'public';
+    hint.className = 'sub';
+    hint.textContent = type === 'public' ? 'Его смогут найти в поиске и вступить' : 'Войти можно только по частной ссылке. Она появится после создания';
+  }
+  username.oninput = () => {
+    const name = username.value = username.value.toLowerCase().replace(/[^a-z0-9_]/g, '');
+    checked = name;
+    draw();
+    if (name) socket.emit('checkName', name, error => {
+      if (name !== checked || type !== 'public') return;
+      hint.className = error ? 'error' : 'sub ok';
+      hint.textContent = error || '@' + name + ' свободен';
+    });
+  };
+  draw();
+  return { nodes: [choices, username, hint], value: () => ({ type, username: username.value }) };
+}
+
+function created(res) {
+  closeModal();
+  openChat(res.id);
+  const info = people[res.id];
+  if (info?.invite) linkWindow(info);
+}
+
+const inviteLink = info => location.origin + '/?join=' + info.invite;
+const linkCode = text => String(text).match(/[?&]join=([A-Za-z0-9_-]{16})/)?.[1];
+
+function linkWindow(info) {
+  const text = info.invite ? inviteLink(info) : '@' + info.username;
+  const input = el('input', 'field');
+  input.value = text;
+  input.readOnly = true;
+  const copy = button('Скопировать', async () => {
+    try { await navigator.clipboard.writeText(text); copy.textContent = 'Скопировано'; }
+    catch { input.select(); copy.textContent = 'Зажмите ссылку и скопируйте'; }
+  });
+  modal(info.invite ? 'Частная ссылка' : 'Юзернейм', input,
+    el('p', 'sub', info.invite ? 'Отправьте ссылку тем, кого хотите позвать. Чтобы вступить, её можно вставить в поиск.' : 'По нему вас найдут в поиске.'), copy);
+}
+
+function joinByCode(code) {
+  socket.emit('joinLink', code, res => {
+    if (res.error) return modal('Не получилось', el('p', '', res.error));
+    res.members?.forEach(u => people[u.id] = u);
+    people[res.channel.id] = res.channel;
+    chats[res.channel.id] = res.messages;
+    openChat(res.channel.id);
+  });
+}
+
+function channelWindow() {
+  const input = el('input', 'field');
+  input.placeholder = 'Название канала';
+  input.maxLength = 40;
+  const access = accessPicker();
+  const error = el('p', 'error');
+  modal('Новый канал', input, ...access.nodes, button('Создать', () =>
+    socket.emit('newChannel', { name: input.value, ...access.value() }, res => {
+      if (res.error) return error.textContent = res.error;
+      created(res);
+    })), error);
+}
+
 function groupWindow() {
   // выбирать можно из контактов и тех, с кем уже есть переписка
   socket.emit('contacts', null, contacts => {
     contacts.forEach(u => people[u.id] = u);
     const ids = [...new Set([...contacts.map(u => u.id), ...Object.keys(chats)])]
       .filter(id => id !== me.id && id !== 'archive' && id !== 'all' && people[id] && !people[id].channel && !people[id].group);
-    if (!ids.length) {
-      return modal('Новый чат', el('p', '', 'Сначала добавьте кого-нибудь в контакты — потом его можно будет позвать в чат.'),
-        button('Добавить в контакты', contactWindow));
-    }
     const input = el('input', 'field');
     input.placeholder = 'Название чата';
     input.maxLength = 40;
@@ -54,13 +131,14 @@ function groupWindow() {
       label.append(avatarEl(id), el('span', '', title(id)), check);
       list.append(label);
     });
+    const access = accessPicker();
     const error = el('p', 'error');
-    modal('Новый чат', input, el('b', '', 'Участники'), list, button('Создать', () => {
+    const invite = ids.length ? [el('b', '', 'Участники'), list] : [];
+    modal('Новый чат', input, ...access.nodes, ...invite, button('Создать', () => {
       const members = [...list.querySelectorAll('input:checked')].map(c => c.value);
-      socket.emit('newGroup', { name: input.value, members }, res => {
+      socket.emit('newGroup', { name: input.value, members, ...access.value() }, res => {
         if (res.error) return error.textContent = res.error;
-        closeModal();
-        openChat(res.id);
+        created(res);
       });
     }), error);
   });
@@ -82,14 +160,50 @@ function contactWindow() {
 
 $('fab').onclick = plusMenu;
 
-// нажатие на название группы: выход из неё
+// нажатие на название чата или канала: ссылка и выход
 $('pill').onclick = () => {
   const info = people[current];
-  if (!info?.group) return;
+  if (!info?.group && !info?.channel) return;
+  const items = [];
+  if (info.invite) items.push(['Частная ссылка', () => linkWindow(info), 'copy']);
+  else if (info.username) items.push(['@' + info.username, () => linkWindow(info), 'copy']);
+  if (info.group) items.push(['Выйти из чата', () => socket.emit('leave', info.id, () => {}), 'exit']);
+  if (items.length) sheet([...items, ['Отмена', () => {}, 'close']]);
+};
+
+// ссылку можно вставить в поиск или нажать на сообщение с ней
+const plainSearch = $('search').oninput;
+$('search').oninput = () => {
+  const code = linkCode($('search').value);
+  if (!code) return plainSearch();
+  $('search').value = '';
+  $('search').blur();
+  joinByCode(code);
+};
+
+const beforeLink = actions;
+actions = function (m) {
+  const code = linkCode(m.text);
+  if (!code) return beforeLink(m);
   sheet([
-    ['Выйти из чата', () => socket.emit('leave', info.id, () => {}), 'exit'],
-    ['Отмена', () => {}]
+    ['Вступить по ссылке', () => joinByCode(code), 'next'],
+    ['Другие действия', () => beforeLink(m), 'more']
   ]);
+};
+
+// ссылка открыта в браузере: запоминаем и вступаем после входа
+const opened = new URLSearchParams(location.search).get('join');
+if (opened) {
+  localStorage.setItem('join', opened);
+  history.replaceState(null, '', location.pathname);
+}
+const beforeJoin = start;
+start = function (res) {
+  beforeJoin(res);
+  const code = localStorage.getItem('join');
+  if (!code) return;
+  localStorage.removeItem('join');
+  joinByCode(code);
 };
 
 socket.on('left', id => {

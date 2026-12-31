@@ -127,19 +127,6 @@ function openPremium() {
     error);
 }
 
-// своё окно вместо prompt(): в приложениях-обёртках prompt может не работать
-function channelWindow() {
-  const input = el('input', 'field');
-  input.placeholder = 'Название канала';
-  input.maxLength = 40;
-  const error = el('p', 'error');
-  modal('Новый канал', input, button('Создать', () => socket.emit('newChannel', input.value, res => {
-    if (res.error) return error.textContent = res.error;
-    closeModal();
-    openChat(res.id);
-  })), error);
-}
-
 function updateMe(next) {
   me = next;
   people[me.id] = next;
