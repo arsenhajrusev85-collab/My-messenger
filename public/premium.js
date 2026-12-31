@@ -16,6 +16,38 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .ava.frame-ice { box-shadow: 0 0 0 2px #0f1218, 0 0 0 4px #5ac8fa, 0 0 10px 2px #5ac8faaa; }
 </style>`);
 
+// ===== Новогодние украшения строки чата, их видят собеседники =====
+(() => {
+  const url = (w, h, body) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`)}")`;
+  const lamp = (x, color) => `<circle cx="${x}" cy="11" r="7" fill="${color}" opacity=".3"/><ellipse cx="${x}" cy="11" rx="3" ry="4.500" fill="${color}"/>`;
+  const garland = url(72, 20, `<path d="M0 2q18 10 36 0t36 0" fill="none" stroke="#2f8a5b" stroke-width="2"/>${lamp(18, '#ff5a5f')}${lamp(54, '#ffd45c')}`);
+  const ball = (x, y, color) => `<path d="M${x} 0V${y - 10}" stroke="#9aa4ba"/><rect x="${x - 3}" y="${y - 12}" width="6" height="4" fill="#ffd45c"/><circle cx="${x}" cy="${y}" r="9" fill="${color}"/><path d="M${x - 5} ${y - 2}q1-4 5-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/>`;
+  const toys = url(96, 62, ball(14, 34, '#e5484d') + ball(46, 46, '#5b8cff') + ball(78, 28, '#35b46f'));
+  const tree = url(84, 62, '<path d="M28 6L14 26h8L8 46h40L34 26h8z" fill="#2f9e64"/><rect x="24" y="46" width="8" height="10" fill="#8a5a35"/><path d="M28 0l2 5h5l-4 3 2 5-5-3-5 3 2-5-4-3h5z" fill="#ffd45c"/><circle cx="22" cy="30" r="3" fill="#e5484d"/><circle cx="34" cy="38" r="3" fill="#ffd45c"/><rect x="52" y="38" width="24" height="18" rx="2" fill="#e5484d"/><path d="M64 38v18M52 46h24M64 38q-9-10-10-2M64 38q9-10 10-2" fill="none" stroke="#ffd45c" stroke-width="2.500"/>');
+  const santa = url(96, 62, '<path d="M6 40C10 20 24 10 40 20l-6 6 4 14z" fill="#e5484d"/><rect x="3" y="39" width="38" height="11" rx="5.500" fill="#fff"/><circle cx="41" cy="23" r="6" fill="#fff"/><path d="M60 14h18v24c0 10-7 18-16 18-7 0-13-3-13-9s8-6 11-10z" fill="#e5484d"/><rect x="57" y="10" width="24" height="10" rx="4" fill="#fff"/><circle cx="69" cy="30" r="2" fill="#fff"/><circle cx="66" cy="40" r="2" fill="#fff"/>');
+
+  // у каждого украшения свой цвет фона и картинки справа
+  const styles = {
+    garland: [`${garland} left top repeat-x`, 'linear-gradient(120deg, #1d3a35, #1a2233)'],
+    toys: [`${toys} right 34px top no-repeat`, 'linear-gradient(120deg, #2b2450, #1a2233)'],
+    tree: [`${tree} right 34px bottom no-repeat`, 'linear-gradient(120deg, #16382a, #1a2233)'],
+    santa: [`${santa} right 34px center no-repeat`, 'linear-gradient(120deg, #4a1f2a, #1a2233)'],
+    all: [`${garland} left top repeat-x`, `${toys} right 108px top no-repeat`, `${tree} right 26px bottom no-repeat`, 'linear-gradient(120deg, #4a1f2a, #16382a)']
+  };
+  const css = Object.entries(styles).map(([name, layers]) =>
+    `html body #list .row.deco-${name}, html body .deco-preview.deco-${name} { background: ${layers.join(', ')}; }`).join('\n');
+
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    ${css}
+    html body .row.deco, .deco-preview.deco { border: 1px solid #ffd45c66; }
+    .row.deco .info, .deco-preview div { text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+    .row.deco .info .preview { color: #d5dbea; }
+    .deco-preview { display: flex; align-items: center; gap: 12px; flex: none; height: 72px; padding: 0 12px; border-radius: 22px; background: #212736; }
+    .deco-preview .ava { width: 48px; height: 48px; flex: none; display: grid; place-items: center; overflow: visible; }
+    .deco-preview .ava img { width: 100%; height: 100%; object-fit: cover; }
+  </style>`);
+})();
+
 function modal(title, ...nodes) {
   closeModal();
   const back = el('div', ''), card = el('div', 'card');
@@ -63,13 +95,13 @@ function openPremium() {
     const box = el('div', 'choices');
     options.forEach(value => {
       const b = button('', () => {
-        const next = { frame: me.frame, badge: me.badge, [field]: value };
+        const next = { frame: me.frame, badge: me.badge, deco: me.deco || '', [field]: value };
         socket.emit('decorate', next, res => {
           if (res.error) return error.textContent = res.error;
           updateMe(res.me);
           openPremium();
         });
-      }, 'choice' + (me[field] === value ? ' sel' : ''));
+      }, 'choice' + ((me[field] || '') === value ? ' sel' : ''));
       draw(b, value);
       box.append(b);
     });
@@ -77,6 +109,12 @@ function openPremium() {
   }
 
   const names = { '': 'Нет', gold: 'Золото', neon: 'Неон', fire: 'Огонь', ice: 'Лёд' };
+  const decos = { '': 'Нет', garland: 'Гирлянда', toys: 'Игрушки', tree: 'Ёлка', santa: 'Дед Мороз', all: 'Всё сразу' };
+  // пример того, что увидят собеседники
+  const preview = el('div', 'deco-preview' + (me.deco ? ' deco deco-' + me.deco : ''));
+  const text = el('div', '');
+  text.append(el('b', '', me.name), el('div', 'sub', 'Ваш чат у других'));
+  preview.append(avatarEl(me.id), text);
   const mine = Object.values(people).find(p => p.channel && p.owner === me.id);
   modal('Premium включён', until,
     el('b', '', 'Рамка аватара'),
@@ -84,6 +122,9 @@ function openPremium() {
     el('b', '', 'Значок рядом с именем'),
     choices('badge', ['', ':star:', '🔥', '❤️', '💯', ':crown:', ':diamond:'],
       (b, v) => v ? b.innerHTML = emoji(v, 26) : b.textContent = 'Нет'),
+    el('b', '', 'Украшение чата в списке'),
+    choices('deco', Object.keys(decos), (b, v) => b.textContent = decos[v]),
+    preview,
     mine ? button('Открыть мой канал', () => { closeModal(); openChat(mine.id); }) : button('Создать канал', channelWindow),
     error);
 }
@@ -133,6 +174,7 @@ const plainRow = row;
 row = function (id, sub) {
   const item = plainRow(id, sub);
   if (people[id]?.badge) item.querySelector('.name').append(' ', ...rich(people[id].badge));
+  if (people[id]?.deco) item.classList.add('deco', 'deco-' + people[id].deco);
   return item;
 };
 

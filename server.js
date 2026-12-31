@@ -27,6 +27,7 @@ const codes = new Map();
 // Premium действует, пока не наступил срок, заданный в админ-панели
 const FRAMES = ['', 'gold', 'neon', 'fire', 'ice'];
 const BADGES = ['', ':star:', '🔥', '❤️', '💯', ':crown:', ':diamond:'];
+const DECOS = ['', 'garland', 'toys', 'tree', 'santa', 'all'];
 const PREMIUM_EMOJI = /:(crown|diamond|star|rocket|cat|ghost|moon|bolt):/g;
 const isPremium = id => (db.users[id]?.premiumUntil || 0) > Date.now();
 const isChannel = id => has(db.channels, id);
@@ -35,7 +36,7 @@ const pub = id => {
   const u = db.users[id];
   const premium = isPremium(id);
   return { id, name: [u.first, u.last].filter(Boolean).join(' '), username: u.username, avatar: u.avatar,
-    premium, frame: premium ? u.frame || '' : '', badge: premium ? u.badge || '' : '' };
+    premium, frame: premium ? u.frame || '' : '', badge: premium ? u.badge || '' : '', deco: premium ? u.deco || '' : '' };
 };
 const own = id => ({ ...pub(id), first: db.users[id].first, last: db.users[id].last, phone: db.users[id].phone,
   premiumUntil: db.users[id].premiumUntil || 0 });
@@ -181,8 +182,9 @@ io.on('connection', socket => {
   on('decorate', (d, reply) => {
     const id = socket.data.id;
     if (!id || !isPremium(id)) return reply({ error: 'Нужен Premium' });
-    if (!FRAMES.includes(d?.frame) || !BADGES.includes(d?.badge)) return reply({ error: 'Нет такого украшения' });
-    Object.assign(db.users[id], { frame: d.frame, badge: d.badge });
+    const deco = d?.deco || '';
+    if (!FRAMES.includes(d?.frame) || !BADGES.includes(d?.badge) || !DECOS.includes(deco)) return reply({ error: 'Нет такого украшения' });
+    Object.assign(db.users[id], { frame: d.frame, badge: d.badge, deco });
     save();
     io.to('all').emit('user', pub(id));
     reply({ me: own(id) });
