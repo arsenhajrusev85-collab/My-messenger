@@ -6,6 +6,10 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   #plus .box button { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; text-align: left; font-size: 16px; }
   #plus .box button:hover { background: #212736; }
   @keyframes plus-in { from { opacity: 0; transform: scale(.7); } }
+  .msg .mention { color: #8fb4ff; text-decoration: underline; cursor: pointer; overflow-wrap: anywhere; }
+  .msg.mine .mention { color: #fff; }
+  #modal .card-ava { width: 84px; height: 84px; align-self: center; display: grid; place-items: center; font-size: 34px; flex: none; }
+  #modal img.card-ava, #modal .card-ava img { object-fit: cover; }
   #modal .pick { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; }
   #modal .pick label { display: flex; align-items: center; gap: 12px; flex: none; padding: 8px 10px; border-radius: 16px; background: #212736; }
   #modal .pick .ava { width: 36px; height: 36px; flex: none; display: grid; place-items: center; }
@@ -181,14 +185,47 @@ $('search').oninput = () => {
   joinByCode(code);
 };
 
-const beforeLink = actions;
-actions = function (m) {
-  const code = linkCode(m.text);
-  if (!code) return beforeLink(m);
-  sheet([
-    ['Вступить по ссылке', () => joinByCode(code), 'next'],
-    ['Другие действия', () => beforeLink(m), 'more']
-  ]);
+// @юзернеймы и частные ссылки в сообщениях можно нажимать
+const mentions = /(https?:\/\/\S*?[?&]join=[A-Za-z0-9_-]{16}|(?<![\w@.\/])@[A-Za-z0-9_]{3,32})/;
+
+function openName(name) {
+  socket.emit('resolve', name, res => {
+    if (res.error) return modal('Не найдено', el('p', '', res.error));
+    const info = res.user || res.channel;
+    if (info.id === me.id) return openProfile(true);
+    people[info.id] = info;
+    if (res.channel) return openChat(info.id);
+    // у человека сначала показываем профиль
+    const face = avatarEl(info.id);
+    face.classList.add('card-ava');
+    modal(info.name, face, el('p', 'sub', '@' + info.username),
+      button('Написать сообщение', () => { closeModal(); openChat(info.id); }));
+  });
+}
+
+function linkify(node) {
+  for (const child of [...node.childNodes]) {
+    if (child.nodeType !== Node.TEXT_NODE) continue;
+    const parts = child.textContent.split(mentions);
+    if (parts.length === 1) continue;
+    child.replaceWith(...parts.map((part, i) => {
+      if (i % 2 === 0) return document.createTextNode(part);
+      const link = el('span', 'mention', part);
+      link.onclick = e => {
+        e.stopPropagation();
+        const code = linkCode(part);
+        code ? joinByCode(code) : openName(part);
+      };
+      return link;
+    }));
+  }
+}
+
+const plainBubble = bubble;
+bubble = function (m) {
+  const d = plainBubble(m);
+  linkify(d.querySelector('.time').previousSibling);
+  return d;
 };
 
 // ссылка открыта в браузере: запоминаем и вступаем после входа

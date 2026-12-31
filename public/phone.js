@@ -11,7 +11,6 @@
     body { height: var(--vh, 100dvh); }
     .screen { top: var(--top, 0px); bottom: auto; height: var(--vh, 100dvh); }
   </style>`);
-  if (vk) vk.overlaysContent = true;
 
   function fit() {
     if (innerWidth !== width) { width = innerWidth; full = view.height; }

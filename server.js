@@ -214,10 +214,26 @@ io.on('connection', socket => {
 
   on('search', (q, reply) => {
     if (!socket.data.id) return;
-    q = str(q, 40).toLowerCase().replace(/^@/, '');
-    const match = u => u.username.includes(q) || u.name.toLowerCase().includes(q);
-    const users = Object.keys(db.users).filter(id => id !== socket.data.id).map(pub).filter(match);
-    reply([...users, ...Object.keys(db.channels).filter(c => !db.channels[c].invite).map(channelPub).filter(match)].slice(0, 20));
+    q = str(q, 40).toLowerCase();
+    const at = q.startsWith('@'); // с @ ищем только по юзернейму
+    q = q.replace(/^@/, '');
+    const match = u => at ? !!u.username && u.username.includes(q)
+      : (u.username || '').includes(q) || u.name.toLowerCase().includes(q);
+    const all = [...Object.keys(db.users).filter(id => id !== socket.data.id).map(pub),
+      ...Object.keys(db.channels).filter(c => !db.channels[c].invite).map(channelPub)].filter(match);
+    // сначала те, у кого юзернейм начинается с набранного
+    all.sort((a, b) => (b.username || '').startsWith(q) - (a.username || '').startsWith(q));
+    reply(all.slice(0, at ? 100 : 20));
+  });
+
+  // кто стоит за @юзернеймом из сообщения
+  on('resolve', (name, reply) => {
+    if (!socket.data.id) return;
+    name = str(name, 40).toLowerCase().replace(/^@/, '');
+    const user = name && Object.keys(db.users).find(i => db.users[i].username === name);
+    if (user) return reply({ user: pub(user) });
+    const chat = name && Object.keys(db.channels).find(i => db.channels[i].username === name);
+    reply(chat ? { channel: channelPub(chat) } : { error: 'Такого юзернейма нет' });
   });
 
   on('decorate', (d, reply) => {
