@@ -6,7 +6,21 @@ module.exports = (app, io, db, codes, save, premiumChanged) => {
   const sockets = () => [...io.sockets.sockets.values()];
   let fails = 0, since = Date.now();
 
+  // «админ абьюз»: общие эффекты для всех, кто в мессенджере
+  const abuse = () => db.abuse?.on ? db.abuse : {};
+  const level = v => [1, 2, 3].includes(Number(v)) ? Number(v) : 2;
+  const readAbuse = a => ({
+    on: !!a?.on,
+    disco: !!a?.disco,
+    speed: level(a?.speed),
+    glow: level(a?.glow),
+    rain: ['snow', 'party', 'hearts', 'money', 'skulls', 'ghosts'].includes(a?.rain) ? a.rain : '',
+    shake: !!a?.shake,
+    text: String(a?.text || '').trim().slice(0, 120)
+  });
+
   io.on('connection', socket => {
+    socket.emit('abuse', abuse());
     // повторный запрос через 30 секунд создаёт новый код
     socket.use(([event, data], next) => {
       if (event === 'code') {
@@ -28,7 +42,7 @@ module.exports = (app, io, db, codes, save, premiumChanged) => {
   });
 
   app.post('/admin/api', express.json(), (req, res) => {
-    const { key, action, id, sess, days } = req.body || {};
+    const { key, action, id, sess, days, value } = req.body || {};
     const secret = process.env.ADMIN_KEY || '';
     if (secret.length < 12) return res.json({ error: 'Задайте ADMIN_KEY в Render (от 12 символов)' });
     if (Date.now() - since > 900000) { fails = 0; since = Date.now(); }
@@ -41,6 +55,12 @@ module.exports = (app, io, db, codes, save, premiumChanged) => {
       user.tokens = user.tokens.filter(t => t !== sess);
       sockets().filter(s => s.data.sess === sess).forEach(s => s.conn.close());
       save();
+    }
+
+    if (action === 'abuse') {
+      db.abuse = readAbuse(value);
+      save();
+      io.emit('abuse', abuse());
     }
 
     // days = 0 выключает Premium, иначе включает на указанное число дней
@@ -72,6 +92,7 @@ module.exports = (app, io, db, codes, save, premiumChanged) => {
 
     const active = new Set(sockets().map(s => s.data.sess));
     res.json({
+      abuse: db.abuse || readAbuse(),
       codes: [...codes]
         .filter(([, c]) => Date.now() - c.sent < 300000)
         .sort((a, b) => b[1].sent - a[1].sent)
