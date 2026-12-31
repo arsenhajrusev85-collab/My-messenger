@@ -135,7 +135,7 @@ function drawAbuse() {
     check('Дискотека', 'disco'),
     pick('Скорость цветов', 'speed', [[1, 'медленно'], [2, 'средне'], [3, 'быстро']]),
     pick('Яркость', 'glow', [[1, 'слабая'], [2, 'средняя'], [3, 'сильная']]),
-    pick('Дождь из эмодзи', 'rain', [['', 'нет'], ['snow', '❄️ снег'], ['party', '🎉 праздник'], ['hearts', '❤️ сердца'], ['money', '💸 деньги'], ['skulls', '💀 черепа'], ['ghosts', '👻 призраки']]),
+    pick('Дождь из картинок', 'rain', [['', 'нет'], ['snow', 'снег'], ['party', 'праздник'], ['hearts', 'сердца'], ['money', 'деньги'], ['skulls', 'черепа'], ['ghosts', 'призраки']]),
     check('Тряска экрана', 'shake'),
     text, show);
 }
@@ -161,7 +161,10 @@ function starsBox(u) {
     };
     return b;
   };
-  box.append(el('b', '⭐ Stars: ' + u.stars), input, change('Начислить', 1), ' ', change('Списать', -1, 'red'));
+  const total = el('b');
+  total.innerHTML = emoji(':star:', 18);
+  total.append(' Stars: ' + u.stars);
+  box.append(total, input, change('Начислить', 1), ' ', change('Списать', -1, 'red'));
   return box;
 }
 

@@ -67,20 +67,21 @@
   function caseWindow() {
     socket.emit('case', null, info => {
       const drops = el('div', 'drops');
-      [['sock', NAMES.sock, info.odds.sock], ['bag', NAMES.bag, info.odds.bag], ['stars', info.refund + ' ⭐ назад', info.odds.stars]].forEach(([kind, name, chance]) => {
+      [['sock', NAMES.sock, info.odds.sock], ['bag', NAMES.bag, info.odds.bag], ['stars', info.refund + ' :star: назад', info.odds.stars]].forEach(([kind, name, chance]) => {
         const card = el('div', 'drop-card ' + kind);
-        card.append(pic(kind, 'pic'), el('span', '', name), el('b', '', chance + '%'));
+        card.append(pic(kind, 'pic'), richEl('span', '', name), el('b', '', chance + '%'));
         drops.append(card);
       });
       const error = el('p', 'error');
-      const open = button('Открыть за ' + info.price + ' ⭐', () => {
+      const open = button('', () => {
         open.disabled = true;
         socket.emit('openCase', null, res => {
           if (res.error) { open.disabled = false; return error.textContent = res.error; }
           spin(res, info);
         });
       });
-      modal(info.name, drops, el('p', 'sub', 'У вас ⭐ ' + (me.stars || 0)), open, error);
+      open.append(...rich('Открыть за ' + info.price + ' :star:'));
+      modal(info.name, drops, richEl('p', 'sub', 'У вас :star: ' + (me.stars || 0)), open, error);
       xmas();
     });
   }
@@ -100,9 +101,9 @@
     requestAnimationFrame(() => requestAnimationFrame(() => strip.style.transform = `translateX(${-30 * 88}px)`));
     setTimeout(() => {
       if (!reel.isConnected) return; // окно уже закрыли, подарок всё равно сохранён
-      const name = res.won === 'stars' ? info.refund + ' ⭐ возвращено' : NAMES[res.won] + ' #' + res.num;
-      modal(res.won === 'stars' ? 'Подарок не выпал' : 'Ваш подарок!', pic(res.won, 'won'), el('h3', '', name),
-        el('p', 'sub', 'У вас ⭐ ' + me.stars), button('Ещё раз', caseWindow));
+      const name = res.won === 'stars' ? info.refund + ' :star: возвращено' : NAMES[res.won] + ' #' + res.num;
+      modal(res.won === 'stars' ? 'Подарок не выпал' : 'Ваш подарок!', pic(res.won, 'won'), richEl('h3', '', name),
+        richEl('p', 'sub', 'У вас :star: ' + me.stars), button('Ещё раз', caseWindow));
       xmas();
     }, 4300);
   }

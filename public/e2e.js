@@ -4,7 +4,7 @@
 (() => {
   const realIo = window.io;
   const curve = { name: 'ECDH', namedCurve: 'P-256' };
-  const LOCKED = '🔒 Это сообщение нельзя прочитать на этом устройстве';
+  const LOCKED = ':lock: Это сообщение нельзя прочитать на этом устройстве';
   const b64 = data => btoa(String.fromCharCode(...new Uint8Array(data)));
   const bytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
   let mine = null; // { pair, pub }

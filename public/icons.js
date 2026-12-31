@@ -74,6 +74,15 @@ const PREMIUM_EMOJI = {
 };
 Object.assign(EMOJI, PREMIUM_EMOJI);
 
+// Значки интерфейса и эффектов, тоже нарисованы здесь
+Object.assign(EMOJI, {
+  ':snow:': '<g fill="none" stroke="#9fd8ff" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3v26M4.700 9.500l22.600 13M4.700 22.500l22.600-13M12 5l4 4 4-4M12 27l4-4 4 4M4 14l5.500-1.500L8 7M28 18l-5.500 1.500L24 25M4 18l5.500 1.500L8 25M28 14l-5.500-1.500L24 7"/></g>',
+  ':money:': '<rect x="2" y="8" width="28" height="17" rx="3" fill="#3ecf7a"/><rect x="5" y="11" width="22" height="11" rx="2" fill="none" stroke="#d9ffe9" stroke-width="1.500"/><circle cx="16" cy="16.500" r="4" fill="#d9ffe9"/><path d="M16 14v5" stroke="#1f8a4d" stroke-width="1.800" stroke-linecap="round"/>',
+  ':skull:': '<path d="M16 3C8 3 4 8.500 4 15c0 4 2 6 4 7v5a2 2 0 002 2h12a2 2 0 002-2v-5c2-1 4-3 4-7 0-6.500-4-12-12-12z" fill="#eef1f7"/><circle cx="11" cy="15" r="3.500" fill="#263047"/><circle cx="21" cy="15" r="3.500" fill="#263047"/><path d="M16 19l-2 3h4zM13 26v3M16 26v3M19 26v3" fill="#263047" stroke="#263047" stroke-width="1.500"/>',
+  ':lock:': '<path d="M10 15V10a6 6 0 0112 0v5" fill="none" stroke="#c8cfdd" stroke-width="3"/><rect x="6" y="14" width="20" height="15" rx="5" fill="#ffc83d"/><path d="M16 19v5" stroke="#6b4a00" stroke-width="3" stroke-linecap="round"/>',
+  ':unlock:': '<path d="M10 15V9a6 6 0 0112 0" fill="none" stroke="#c8cfdd" stroke-width="3" stroke-linecap="round"/><rect x="6" y="14" width="20" height="15" rx="5" fill="#8b93a7"/><path d="M16 19v5" stroke="#263047" stroke-width="3" stroke-linecap="round"/>'
+});
+
 const emoji = (e, size = 20) => `<svg class="emo" width="${size}" height="${size}" viewBox="0 0 32 32" role="img" aria-label="${e}">${EMOJI[e]}</svg>`;
 const emojiSplit = new RegExp(`(${Object.keys(EMOJI).map(e => e.replace('\uFE0F', '')).join('|')})\uFE0F?`, 'u');
 
@@ -86,6 +95,14 @@ function rich(text) {
     box.innerHTML = emoji(key);
     return box.firstChild;
   });
+}
+
+// Элемент с текстом, в котором эмодзи нарисованы своими картинками
+function richEl(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  e.append(...rich(text));
+  return e;
 }
 
 // Расставляет значки по разметке: <span data-icon="camera" data-size="24">

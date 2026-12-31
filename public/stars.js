@@ -4,7 +4,7 @@
   const balance = () => me?.stars || 0;
 
   function wallet() {
-    modal('Мои звёзды', el('h2', '', '⭐ ' + balance()),
+    modal('Мои звёзды', richEl('h2', '', ':star: ' + balance()),
       el('p', 'sub', 'Чтобы купить звёзды, напишите в Телеграм владельцу @reichsleiters. Он начислит их на ваш аккаунт.'),
       button('Написать в Телеграм', () => open('https://t.me/reichsleiters', '_blank')),
       el('p', 'sub', 'Подарить звёзды: откройте личный чат и нажмите на имя вверху.'));
@@ -23,10 +23,10 @@
         send.disabled = false;
         if (res.error) return error.textContent = res.error;
         me.stars = res.stars;
-        modal('Готово', el('p', '', 'Звёзды отправлены. Осталось: ⭐ ' + res.stars));
+        modal('Готово', richEl('p', '', 'Звёзды отправлены. Осталось: :star: ' + res.stars));
       });
     });
-    modal('Подарить звёзды', el('p', 'sub', title(id) + ' · у вас ⭐ ' + balance()), input, send, error);
+    modal('Подарить звёзды', richEl('p', 'sub', title(id) + ' · у вас :star: ' + balance()), input, send, error);
   }
 
   const entry = el('button', '');
@@ -48,6 +48,6 @@
   socket.on('stars', ({ stars, from, amount }) => {
     if (!me) return;
     me.stars = stars;
-    if (from) modal('Вам подарили звёзды', el('h2', '', '⭐ ' + amount), el('p', '', 'От: ' + from));
+    if (from) modal('Вам подарили звёзды', richEl('h2', '', ':star: ' + amount), el('p', '', 'От: ' + from));
   });
 })();

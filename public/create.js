@@ -258,5 +258,5 @@ renderChat = function () {
   beforeLock();
   const info = people[current];
   if (current === 'archive' || !info || info.channel || info.group) return;
-  $('status').textContent = (info.e2e && socket.encrypted?.() ? '🔒 ' : '🔓 ') + $('status').textContent;
+  $('status').prepend(...rich(info.e2e && socket.encrypted?.() ? ':lock: ' : ':unlock: '));
 };
