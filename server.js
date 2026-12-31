@@ -25,18 +25,6 @@ const sha = t => crypto.createHash('sha256').update(String(t)).digest('hex');
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
 const codes = new Map();
 
-// Анонимные номера +888: без SIM и SMS, вход по секретному ключу
-const isAnon = phone => /^\+888\d{8}$/.test(phone);
-const byPhone = phone => Object.keys(db.users).find(i => db.users[i].phone === phone);
-const keyText = v => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
-const recent = new Map();
-// не больше limit попыток за период
-function tooOften(what, limit, period) {
-  const list = (recent.get(what) || []).filter(t => t > Date.now() - period);
-  recent.set(what, [...list, Date.now()]);
-  return list.length >= limit;
-}
-
 // Premium действует, пока не наступил срок, заданный в админ-панели
 const FRAMES = ['', 'gold', 'neon', 'fire', 'ice'];
 const BADGES = ['', ':star:', '🔥', '❤️', '💯', ':crown:', ':diamond:'];
@@ -145,12 +133,8 @@ io.on('connection', socket => {
   on('code', (phone, reply) => {
     phone = str(phone, 16);
     if (!/^\+\d{10,15}$/.test(phone)) return reply({ error: 'Введите номер с кодом страны, например +7…' });
-    if (phone.startsWith('+888')) {
-      return reply(isAnon(phone) && byPhone(phone) ? { ok: true, anon: true }
-        : { error: 'Такого анонимного номера нет. Получить новый можно кнопкой ниже' });
-    }
     // уже зарегистрированные номера не перепроверяем
-    const bad = !byPhone(phone) && checkFormat(phone);
+    const bad = !Object.values(db.users).some(u => u.phone === phone) && checkFormat(phone);
     if (bad) return reply({ error: bad });
     if (codes.get(phone)?.sent > Date.now() - 60000) return reply({ error: 'Подождите минуту' });
     const code = String(crypto.randomInt(10000, 100000));
@@ -159,30 +143,8 @@ io.on('connection', socket => {
     reply({ ok: true });
   });
 
-  on('anon', (_, reply) => {
-    if (socket.data.id) return reply({ error: 'Вы уже вошли' });
-    if (socket.data.anon) return reply(socket.data.anon);
-    const ip = String(socket.handshake?.headers['x-forwarded-for'] || socket.handshake?.address || '').split(',')[0];
-    if (tooOften('new ' + ip, 3, 86400000)) return reply({ error: 'Слишком много номеров за сутки, попробуйте завтра' });
-    let phone;
-    do phone = '+888' + String(crypto.randomInt(0, 1e8)).padStart(8, '0'); while (byPhone(phone));
-    // без похожих букв и цифр (0/O, 1/I)
-    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    const key = Array.from({ length: 12 }, () => abc[crypto.randomInt(abc.length)]).join('');
-    socket.data.phone = phone;
-    socket.data.anon = { phone, key };
-    reply(socket.data.anon);
-  });
-
   on('verify', (d, reply) => {
     const phone = str(d?.phone, 16);
-    if (isAnon(phone)) {
-      const id = byPhone(phone);
-      if (!id) return reply({ error: 'Такого номера нет' });
-      if (tooOften('key ' + phone, 5, 900000)) return reply({ error: 'Много попыток, подождите 15 минут' });
-      if (db.users[id].secret !== sha(keyText(d.code))) return reply({ error: 'Неверный ключ' });
-      return reply({ token: newToken(id), ...enter(id) });
-    }
     const c = codes.get(phone);
     if (!c || c.sent < Date.now() - 300000 || ++c.tries > 5) return reply({ error: 'Код устарел, запросите новый' });
     if (c.code !== str(d?.code, 5)) return reply({ error: 'Неверный код' });
@@ -200,8 +162,6 @@ io.on('connection', socket => {
     if (p.error) return reply(p);
     const id = crypto.randomUUID();
     db.users[id] = { ...p, phone, tokens: [] };
-    // от ключа храним только отпечаток
-    if (socket.data.anon?.phone === phone) db.users[id].secret = sha(socket.data.anon.key);
     reply({ token: newToken(id), ...enter(id) });
     socket.to('all').emit('user', pub(id));
   });

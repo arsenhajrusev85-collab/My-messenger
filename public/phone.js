@@ -88,7 +88,6 @@
     </label>
     <input type="hidden" id="phone">
     <p class="error" id="phoneError"></p>
-    <button type="button" class="link" id="anon">Получить анонимный номер +888</button>
     <button class="next">${icon('next', 32)}</button>
     <div class="pad"></div>
   `;
@@ -147,19 +146,6 @@
       update();
       num.focus();
     }]));
-
-  document.getElementById('anon').onclick = () => socket.emit('anon', null, res => {
-    if (res.error) return $('phoneError').textContent = res.error;
-    const number = res.phone.replace(/^(\+888)(\d{4})/, '$1 $2 ');
-    const key = res.key.match(/.{4}/g).join('-');
-    const note = el('p', 'error', 'Запишите номер и ключ. Ключ показывается один раз: без него в аккаунт больше не войти.');
-    const copy = button('Скопировать', async () => {
-      try { await navigator.clipboard.writeText(number + '\nКлюч: ' + key); copy.textContent = 'Скопировано'; }
-      catch { copy.textContent = 'Не вышло, перепишите вручную'; }
-    }, 'link');
-    modal('Ваш анонимный номер', el('h2', '', number), el('p', 'sub', 'Секретный ключ'), el('h2', '', key), note, copy,
-      button('Я сохранил, продолжить', () => { closeModal(); openProfile(false); }));
-  });
 
   document.getElementById('dots').onclick = () => sheet([
     ['Очистить номер', () => { num.value = ''; update(); }]

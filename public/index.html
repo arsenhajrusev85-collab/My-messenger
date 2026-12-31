@@ -72,7 +72,7 @@
 <form class="screen auth" id="codeScreen">
   <div class="logo"><span data-icon="chat" data-size="48"></span></div>
   <h2>Введите код</h2>
-  <p class="sub" id="codeHint"></p>
+  <p class="sub">SMS не отправляется. Спросите код у администратора мессенджера.</p>
   <input class="field" id="code" inputmode="numeric" maxlength="5" placeholder="•••••" required>
   <button class="primary">Далее</button>
   <button type="button" class="link" id="changePhone">Изменить номер</button>
@@ -182,11 +182,6 @@ $('phoneScreen').onsubmit = e => {
   socket.emit('code', phone, res => {
     if (res.error) return $('phoneError').textContent = res.error;
     $('code').value = $('codeError').textContent = '';
-    // у анонимного номера вместо кода — секретный ключ
-    $('codeHint').textContent = res.anon ? 'Введите секретный ключ этого номера' : 'SMS не отправляется. Спросите код у администратора мессенджера.';
-    $('code').maxLength = res.anon ? 14 : 5;
-    $('code').inputMode = res.anon ? 'text' : 'numeric';
-    $('code').placeholder = res.anon ? 'XXXX-XXXX-XXXX' : '•••••';
     show('codeScreen');
   });
 };
