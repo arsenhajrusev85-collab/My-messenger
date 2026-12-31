@@ -42,8 +42,8 @@
   document.addEventListener('focusin', () => setTimeout(fit, 350));
   document.addEventListener('focusout', () => setTimeout(fit, 100));
   document.getElementById('text').addEventListener('click', () => setTimeout(fit, 350));
-  // касание переписки закрывает клавиатуру
-  document.getElementById('messages').addEventListener('click', () => document.getElementById('text').blur());
+  // касание переписки не закрывает клавиатуру: только кнопка «назад» (треугольник)
+  document.getElementById('messages').addEventListener('mousedown', e => e.preventDefault());
   fit();
 })();
 
