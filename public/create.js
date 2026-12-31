@@ -199,7 +199,8 @@ function openName(name) {
     const face = avatarEl(info.id);
     face.classList.add('card-ava');
     modal(info.name, face, el('p', 'sub', '@' + info.username),
-      button('Написать сообщение', () => { closeModal(); openChat(info.id); }));
+      button('Написать сообщение', () => { closeModal(); openChat(info.id); }),
+      button('Подарки', () => showGifts(info.id), 'link'));
   });
 }
 

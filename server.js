@@ -14,7 +14,7 @@ const io = new Server(server);
 // подключаем chat.js к странице мессенджера
 app.get(['/', '/index.html'], (req, res) => {
   const page = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
-  res.send(page.replace('</body>', '<script src="/chat.js"></script>\n<script src="/premium.js"></script>\n<script src="/create.js"></script>\n<script src="/abuse.js"></script>\n<script src="/stars.js"></script>\n</body>'));
+  res.send(page.replace('</body>', '<script src="/chat.js"></script>\n<script src="/premium.js"></script>\n<script src="/create.js"></script>\n<script src="/abuse.js"></script>\n<script src="/stars.js"></script>\n<script src="/gifts.js"></script>\n</body>'));
 });
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -210,6 +210,39 @@ io.on('connection', socket => {
     other = String(other || '');
     if (!id) return;
     reply({ theirs: (has(db.users, other) && db.users[other].keys) || [], mine: db.users[id].keys || [] });
+  });
+
+  // кейс: выпадение решает только сервер. Шансы из 10000
+  const CASE = { name: '2027 Christmas Case', price: 5000, refund: 1000, sock: 5000, bag: 1 };
+
+  on('case', (_, reply) => reply({ name: CASE.name, price: CASE.price, refund: CASE.refund,
+    odds: { sock: CASE.sock / 100, bag: CASE.bag / 100, stars: (10000 - CASE.sock - CASE.bag) / 100 } }));
+
+  on('openCase', (_, reply) => {
+    const id = socket.data.id;
+    if (!id) return reply({ error: 'Войдите заново' });
+    const me = db.users[id];
+    if ((me.stars || 0) < CASE.price) return reply({ error: 'Не хватает звёзд' });
+    me.stars -= CASE.price;
+    const roll = crypto.randomInt(10000);
+    const won = roll < CASE.bag ? 'bag' : roll < CASE.bag + CASE.sock ? 'sock' : 'stars';
+    let num = 0;
+    if (won === 'stars') me.stars += CASE.refund;
+    else {
+      // у каждого подарка свой порядковый номер
+      db.minted ||= {};
+      num = db.minted[won] = (db.minted[won] || 0) + 1;
+      (me.gifts ||= []).push({ kind: won, num, time: Date.now() });
+    }
+    save();
+    io.to('u:' + id).emit('stars', { stars: me.stars });
+    reply({ won, num });
+  });
+
+  on('gifts', (other, reply) => {
+    other = String(other || '');
+    if (!socket.data.id || !has(db.users, other)) return reply([]);
+    reply([...(db.users[other].gifts || [])].reverse());
   });
 
   // подарок звёзд другому пользователю
