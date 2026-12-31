@@ -5,6 +5,7 @@
   const vk = navigator.virtualKeyboard;
   const touch = matchMedia('(pointer: coarse)').matches;
   let full = view.height, width = innerWidth, seen = false;
+  let reports = false, open = false; // сообщает ли приложение о клавиатуре и открыта ли она
 
   document.head.insertAdjacentHTML('beforeend', `<style>
     body { height: var(--vh, 100dvh); }
@@ -21,7 +22,12 @@
 
     let height = view.height;
     const shrunk = full - view.height > 150;
-    if (typing && touch && !shrunk) height -= seen ? keyboard : full * 0.354;
+    if (shrunk) reports = true;
+    // клавиатуру закрыли кнопкой «назад» (треугольник): отпускаем поле ввода
+    if (open && !shrunk && typing) document.activeElement.blur();
+    open = shrunk;
+    // запасной расчёт нужен, только если приложение о клавиатуре не сообщает
+    if (typing && touch && !shrunk && !reports) height -= seen ? keyboard : full * 0.354;
 
     const root = document.documentElement.style;
     root.setProperty('--vh', height + 'px');
