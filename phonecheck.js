@@ -5,7 +5,7 @@ const RULES = [['998', 12], ['996', 12], ['992', 12], ['993', 11], ['375', 12], 
 
 function checkFormat(phone) {
   const digits = phone.slice(1);
-  if (/^(\d)\1+$/.test(digits.slice(-9))) return 'Такого номера не существует';
+  if (!digits.startsWith('888') && /^(\d)\1+$/.test(digits.slice(-9))) return 'Такого номера не существует';
   const rule = RULES.find(([code]) => digits.startsWith(code));
   if (!rule) return '';
   const [, length, start] = rule;
