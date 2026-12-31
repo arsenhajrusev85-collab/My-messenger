@@ -396,6 +396,6 @@ store.load().then(saved => {
   Object.values(db.chats).flat().forEach(m => { m.id ||= crypto.randomUUID(); });
   server.listen(process.env.PORT || 3000);
 }).catch(e => {
-  console.error('Нет связи с базой данных:', e.message);
+  console.error('Не удалось открыть базу данных:', e.message);
   process.exit(1);
 });
