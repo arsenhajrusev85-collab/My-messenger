@@ -42,8 +42,10 @@
   document.addEventListener('focusin', () => setTimeout(fit, 350));
   document.addEventListener('focusout', () => setTimeout(fit, 100));
   document.getElementById('text').addEventListener('click', () => setTimeout(fit, 350));
-  // касание переписки не закрывает клавиатуру: только кнопка «назад» (треугольник)
-  document.getElementById('messages').addEventListener('mousedown', e => e.preventDefault());
+  // Если приложение сообщает о клавиатуре, её закрывает только кнопка «назад» (треугольник).
+  // Если не сообщает, про треугольник мы не узнаем: тогда поле опускается касанием переписки.
+  document.getElementById('messages').addEventListener('mousedown', e => { if (reports) e.preventDefault(); });
+  document.getElementById('messages').addEventListener('click', () => { if (!reports) document.getElementById('text').blur(); });
   fit();
 })();
 
