@@ -213,3 +213,12 @@ socket.on('left', id => {
   delete unread[id];
   renderList();
 });
+
+// замок в шапке личного чата: зашифрован он сквозным шифрованием или нет
+const beforeLock = renderChat;
+renderChat = function () {
+  beforeLock();
+  const info = people[current];
+  if (current === 'archive' || !info || info.channel || info.group) return;
+  $('status').textContent = (info.e2e && socket.encrypted?.() ? '🔒 ' : '🔓 ') + $('status').textContent;
+};

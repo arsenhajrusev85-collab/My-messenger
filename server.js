@@ -36,10 +36,18 @@ const pub = id => {
   const u = db.users[id];
   const premium = isPremium(id);
   return { id, name: [u.first, u.last].filter(Boolean).join(' '), username: u.username, avatar: u.avatar,
-    premium, frame: premium ? u.frame || '' : '', badge: premium ? u.badge || '' : '', deco: premium ? u.deco || '' : '' };
+    premium, e2e: !!u.keys?.length, frame: premium ? u.frame || '' : '', badge: premium ? u.badge || '' : '', deco: premium ? u.deco || '' : '' };
 };
 const own = id => ({ ...pub(id), first: db.users[id].first, last: db.users[id].last, phone: db.users[id].phone,
   premiumUntil: db.users[id].premiumUntil || 0 });
+// зашифрованное сообщение сервер прочитать не может, проверяет только форму и размер
+function readSealed(e) {
+  const ok = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max;
+  const list = e?.keys && typeof e.keys === 'object' ? Object.entries(e.keys) : [];
+  if (!ok(e?.from, 100) || !ok(e.iv, 24) || !ok(e.data, 40000) || !list.length || list.length > 10) return null;
+  if (!list.every(([pub, k]) => ok(pub, 100) && ok(k?.iv, 24) && ok(k.k, 100))) return null;
+  return { from: e.from, iv: e.iv, data: e.data, keys: Object.fromEntries(list.map(([pub, k]) => [pub, { iv: k.iv, k: k.k }])) };
+}
 const channelPub = id => {
   const c = db.channels[id];
   const group = !!c.group;
@@ -180,6 +188,24 @@ io.on('connection', socket => {
       save();
     }
     reply();
+  });
+
+  // открытые ключи устройств для сквозного шифрования, не больше 5 на человека
+  on('setKey', key => {
+    const id = socket.data.id;
+    if (!id || typeof key !== 'string' || !/^[A-Za-z0-9+/]{87}=$/.test(key)) return;
+    const keys = db.users[id].keys || [];
+    if (keys.includes(key)) return;
+    db.users[id].keys = [...keys, key].slice(-5);
+    save();
+    io.to('all').emit('user', pub(id));
+  });
+
+  on('keys', (other, reply) => {
+    const id = socket.data.id;
+    other = String(other || '');
+    if (!id) return;
+    reply({ theirs: (has(db.users, other) && db.users[other].keys) || [], mine: db.users[id].keys || [] });
   });
 
   on('search', (q, reply) => {
@@ -328,13 +354,21 @@ io.on('connection', socket => {
     const me = socket.data.id;
     const to = String(d?.to || '');
     const text = str(d?.text, 4000);
-    if (!me || !text) return;
+    if (!me || (!text && !d?.e2e)) return;
     const channel = ownsChannel(to), group = inGroup(to);
     if (!channel && !group && !validChat(to)) return;
     const k = channel || group ? to : chatKey(me, to);
     const msg = { id: crypto.randomUUID(), from: channel ? to : me, text, time: Date.now() };
     if (!isPremium(me)) msg.text = text.replace(PREMIUM_EMOJI, '$1');
     if (d.fwd) msg.fwd = str(d.fwd, 90);
+    // сквозное шифрование бывает только в личных чатах
+    if (d.e2e) {
+      const sealed = !channel && !group && readSealed(d.e2e);
+      if (!sealed) return;
+      delete msg.text;
+      delete msg.fwd;
+      msg.e2e = sealed;
+    }
     if (db.chats[k]?.some(m => m.id === d.reply)) msg.reply = d.reply;
     db.chats[k] = [...(db.chats[k] || []), msg].slice(-200);
     save();
