@@ -14,7 +14,7 @@ const io = new Server(server);
 // подключаем chat.js к странице мессенджера
 app.get(['/', '/index.html'], (req, res) => {
   const page = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
-  res.send(page.replace('</body>', '<script src="/chat.js"></script>\n<script src="/premium.js"></script>\n<script src="/create.js"></script>\n<script src="/abuse.js"></script>\n</body>'));
+  res.send(page.replace('</body>', '<script src="/chat.js"></script>\n<script src="/premium.js"></script>\n<script src="/create.js"></script>\n<script src="/abuse.js"></script>\n<script src="/stars.js"></script>\n</body>'));
 });
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -40,7 +40,7 @@ const pub = id => {
     premium, e2e: !!u.keys?.length, frame: premium ? u.frame || '' : '', badge: premium ? u.badge || '' : '', deco: premium ? u.deco || '' : '' };
 };
 const own = id => ({ ...pub(id), first: db.users[id].first, last: db.users[id].last, phone: db.users[id].phone,
-  premiumUntil: db.users[id].premiumUntil || 0 });
+  stars: db.users[id].stars || 0, premiumUntil: db.users[id].premiumUntil || 0 });
 // зашифрованное сообщение сервер прочитать не может, проверяет только форму и размер
 function readSealed(e) {
   const ok = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max;
@@ -210,6 +210,23 @@ io.on('connection', socket => {
     other = String(other || '');
     if (!id) return;
     reply({ theirs: (has(db.users, other) && db.users[other].keys) || [], mine: db.users[id].keys || [] });
+  });
+
+  // подарок звёзд другому пользователю
+  on('gift', (d, reply) => {
+    const id = socket.data.id;
+    const to = String(d?.to || ''), amount = Number(d?.amount);
+    if (!id) return reply({ error: 'Войдите заново' });
+    if (to === id || !has(db.users, to)) return reply({ error: 'Получатель не найден' });
+    if (!Number.isInteger(amount) || amount < 1) return reply({ error: 'Введите целое число от 1' });
+    const me = db.users[id], other = db.users[to];
+    if ((me.stars || 0) < amount) return reply({ error: 'Не хватает звёзд' });
+    me.stars -= amount;
+    other.stars = (other.stars || 0) + amount;
+    save();
+    io.to('u:' + id).emit('stars', { stars: me.stars });
+    io.to('u:' + to).emit('stars', { stars: other.stars, from: pub(id).name, amount });
+    reply({ stars: me.stars });
   });
 
   on('search', (q, reply) => {

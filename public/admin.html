@@ -140,6 +140,31 @@ function drawAbuse() {
     text, show);
 }
 
+const amounts = {};
+
+function starsBox(u) {
+  const box = el('div', '', 'premium');
+  const input = el('input');
+  input.type = 'number';
+  input.min = 1;
+  input.placeholder = 'Сколько звёзд';
+  input.value = amounts[u.id] || '';
+  input.oninput = () => amounts[u.id] = input.value;
+  const change = (label, sign, cls) => {
+    const b = el('button', label, cls);
+    b.type = 'button';
+    b.onclick = () => {
+      const n = Number(input.value);
+      if (!Number.isInteger(n) || n < 1) return $('error').textContent = 'Введите число звёзд';
+      delete amounts[u.id];
+      load({ action: 'stars', id: u.id, amount: sign * n });
+    };
+    return b;
+  };
+  box.append(el('b', '⭐ Stars: ' + u.stars), input, change('Начислить', 1), ' ', change('Списать', -1, 'red'));
+  return box;
+}
+
 function el(tag, text = '', cls = '') {
   const e = document.createElement(tag);
   e.textContent = text;
@@ -188,7 +213,7 @@ async function load(body = {}) {
     const data = await res.json();
     if (used !== key) return;
     // пока открыт список сроков, не перерисовываем страницу
-    if (!body.action && document.activeElement?.tagName === 'SELECT') return;
+    if (!body.action && (document.activeElement?.tagName === 'SELECT' || document.activeElement?.type === 'number')) return;
     $('error').textContent = data.error || '';
     if (data.error) {
       if (data.error === 'Неверный пароль') localStorage.removeItem('adminKey');
@@ -214,7 +239,7 @@ async function load(body = {}) {
     data.users.forEach(u => {
       const card = el('div', '', 'card');
       card.append(el('b', u.name), el('div', u.phone + (u.username ? ' · @' + u.username : '')));
-      card.append(premiumBox(u));
+      card.append(premiumBox(u), starsBox(u));
       u.sessions.forEach((s, i) => {
         const line = el('div', 'Сессия ' + (i + 1) + (s.active ? ' активна ' : ' не активна '));
         line.prepend(el('span', '', s.active ? 'dot on' : 'dot'));

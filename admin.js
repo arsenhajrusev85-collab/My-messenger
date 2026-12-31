@@ -63,6 +63,16 @@ module.exports = (app, io, db, codes, save, premiumChanged) => {
       io.emit('abuse', abuse());
     }
 
+    // amount > 0 начисляет звёзды, < 0 списывает
+    if (action === 'stars' && user) {
+      const n = Number(req.body.amount);
+      if (Number.isInteger(n) && n && Math.abs(n) <= 1000000) {
+        user.stars = Math.max(0, (user.stars || 0) + n);
+        save();
+        io.to('u:' + id).emit('stars', { stars: user.stars });
+      }
+    }
+
     // days = 0 выключает Premium, иначе включает на указанное число дней
     if (action === 'premium' && user) {
       const n = Number(days);
@@ -102,6 +112,7 @@ module.exports = (app, io, db, codes, save, premiumChanged) => {
         name: [u.first, u.last].filter(Boolean).join(' '),
         phone: u.phone,
         username: u.username,
+        stars: u.stars || 0,
         premiumUntil: u.premiumUntil > Date.now() ? u.premiumUntil : 0,
         sessions: u.tokens.map(t => ({ sess: t, active: active.has(t) }))
       }))
