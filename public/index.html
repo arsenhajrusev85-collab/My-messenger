@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>Мессенджер</title>
+<title>GMessenger</title>
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="manifest" href="/manifest.json">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -15,7 +17,6 @@
   .screen.leaving { z-index: 2; pointer-events: none; }
   .auth { flex-direction: column; align-items: center; overflow-y: auto; padding: 30px 24px; gap: 14px; text-align: center; }
   .auth > * { width: 100%; max-width: 340px; flex: none; }
-  .logo { font-size: 70px; }
   .field { background: #17212b; border: 1px solid #2b3b4d; border-radius: 14px; padding: 13px 16px; width: 100%; }
   .field:focus { border-color: #5aa7e8; }
   .primary { background: linear-gradient(135deg, #5aa7e8, #4479c4); border-radius: 14px; padding: 14px; font-weight: 600; }
@@ -58,10 +59,10 @@
 </style>
 </head>
 <body>
-<div class="screen auth on" id="load"><div class="logo"><span data-icon="plane" data-size="48"></span></div><p>Подключение…</p></div>
+<div class="screen auth on" id="load"><div class="logo"><img src="/icon-512.png" alt="GMessenger"></div><p>Подключение…</p></div>
 
 <form class="screen auth" id="phoneScreen">
-  <div class="logo"><span data-icon="phone" data-size="48"></span></div>
+  <div class="logo"><img src="/icon-512.png" alt="GMessenger"></div>
   <h2>Ваш телефон</h2>
   <p class="sub">Введите номер с кодом страны</p>
   <input class="field" id="phone" type="tel" placeholder="+7 900 000 00 00" required>
@@ -70,9 +71,9 @@
 </form>
 
 <form class="screen auth" id="codeScreen">
-  <div class="logo"><span data-icon="chat" data-size="48"></span></div>
+  <div class="logo"><img src="/icon-512.png" alt="GMessenger"></div>
   <h2>Введите код</h2>
-  <p class="sub">SMS не отправляется. Спросите код у администратора мессенджера.</p>
+  <p class="sub">SMS не отправляется. Спросите код у администратора GMessenger.</p>
   <input class="field" id="code" inputmode="numeric" maxlength="5" placeholder="•••••" required>
   <button class="primary">Далее</button>
   <button type="button" class="link" id="changePhone">Изменить номер</button>
@@ -98,7 +99,7 @@
 <div class="screen" id="app">
   <div id="side">
     <header>
-      <b id="appName">Мессенджер</b>
+      <b id="appName">GMessenger</b>
       <button class="icon" id="settings" hidden><span data-icon="gear" data-size="24"></span></button>
     </header>
     <div id="searchBar">

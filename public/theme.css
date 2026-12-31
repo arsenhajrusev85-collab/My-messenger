@@ -6,7 +6,8 @@ body, .screen, .screen.tg { background: var(--bg); color: var(--text); }
 button { transition: transform .12s, background-color .15s, filter .15s; }
 button:active { transform: scale(.96); }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.logo { display: grid; place-items: center; width: 96px !important; height: 96px; border-radius: 32px; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; margin-bottom: 6px; }
+.logo { display: grid; place-items: center; width: 160px !important; height: 160px; margin-bottom: 6px; }
+.logo img { display: block; width: 160px; height: 160px; }
 .field { background: var(--panel); border-color: var(--line); border-radius: 18px; padding: 14px 18px; }
 .field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px #5b8cff33; }
 .primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-radius: 18px; color: #fff; }
