@@ -2,6 +2,7 @@ const express = require('express');
 const http = require('http');
 const fs = require('fs');
 const store = require('./store');
+const sms = require('./sms');
 const crypto = require('crypto');
 const path = require('path');
 const { Server } = require('socket.io');
@@ -23,6 +24,13 @@ const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const sha = t => crypto.createHash('sha256').update(String(t)).digest('hex');
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
 const codes = new Map();
+// не больше 8 кодов в час с одного адреса
+const asked = new Map();
+function tooOften(ip) {
+  const recent = (asked.get(ip) || []).filter(t => t > Date.now() - 3600000);
+  asked.set(ip, [...recent, Date.now()]);
+  return recent.length >= 8;
+}
 
 // Premium действует, пока не наступил срок, заданный в админ-панели
 const FRAMES = ['', 'gold', 'neon', 'fire', 'ice'];
@@ -129,14 +137,27 @@ io.on('connection', socket => {
     return token;
   }
 
-  on('code', (phone, reply) => {
+  on('code', async (phone, reply) => {
     phone = str(phone, 16);
     if (!/^\+\d{10,15}$/.test(phone)) return reply({ error: 'Введите номер с кодом страны, например +7…' });
+    // уже зарегистрированные номера не перепроверяем
+    const known = Object.values(db.users).some(u => u.phone === phone);
+    const bad = !known && sms.checkFormat(phone);
+    if (bad) return reply({ error: bad });
     if (codes.get(phone)?.sent > Date.now() - 60000) return reply({ error: 'Подождите минуту' });
+    const ip = String(socket.handshake?.headers['x-forwarded-for'] || socket.handshake?.address || '').split(',')[0];
+    if (sms.enabled && tooOften(ip)) return reply({ error: 'Слишком много попыток, попробуйте через час' });
     const code = String(crypto.randomInt(10000, 100000));
     codes.set(phone, { code, sent: Date.now(), tries: 0 });
-    console.log(`КОД ДЛЯ ${phone}: ${code}`);
-    reply({ ok: true });
+    if (!sms.enabled) {
+      console.log(`КОД ДЛЯ ${phone}: ${code}`);
+      return reply({ ok: true });
+    }
+    const fail = error => { codes.delete(phone); reply({ error }); };
+    if (!known && !await sms.exists(phone)) return fail('Этот номер не существует или отключён');
+    const error = await sms.sendCode(phone, code);
+    if (error) return fail(error);
+    reply({ ok: true, sms: true, operator: await sms.operator(phone) });
   });
 
   on('verify', (d, reply) => {
