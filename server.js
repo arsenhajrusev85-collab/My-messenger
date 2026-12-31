@@ -13,7 +13,7 @@ const io = new Server(server);
 // подключаем chat.js к странице мессенджера
 app.get(['/', '/index.html'], (req, res) => {
   const page = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
-  res.send(page.replace('</body>', '<script src="/chat.js"></script>\n<script src="/premium.js"></script>\n</body>'));
+  res.send(page.replace('</body>', '<script src="/chat.js"></script>\n<script src="/premium.js"></script>\n<script src="/create.js"></script>\n</body>'));
 });
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -42,8 +42,13 @@ const own = id => ({ ...pub(id), first: db.users[id].first, last: db.users[id].l
   premiumUntil: db.users[id].premiumUntil || 0 });
 const channelPub = id => {
   const c = db.channels[id];
-  return { id, name: c.name, username: '', avatar: '', channel: true, owner: c.owner, subs: c.subs.length };
+  const group = !!c.group;
+  // в группе создатель тоже участник, у канала считаем только подписчиков
+  return { id, name: c.name, username: '', avatar: '', channel: !group, group, owner: c.owner, subs: c.subs.length + (group ? 1 : 0) };
 };
+const isGroup = id => isChannel(id) && !!db.channels[id].group;
+const isMember = (c, id) => c.owner === id || c.subs.includes(id);
+const members = c => [c.owner, ...c.subs].filter(i => has(db.users, i)).map(pub);
 const card = id => isChannel(id) ? channelPub(id) : pub(id);
 const chatKey = (a, b) => b === 'all' ? 'all' : [a, b].sort().join('|');
 const online = () => io.emit('online', [...new Set([...io.sockets.sockets.values()].map(s => s.data.id).filter(Boolean))]);
@@ -72,7 +77,8 @@ io.on('connection', socket => {
 
   // кому принадлежит чат и кого уведомлять
   const validChat = chat => chat !== socket.data.id && has(db.users, chat);
-  const ownsChannel = chat => isChannel(chat) && db.channels[chat].owner === socket.data.id;
+  const ownsChannel = chat => isChannel(chat) && !isGroup(chat) && db.channels[chat].owner === socket.data.id;
+  const inGroup = chat => isGroup(chat) && isMember(db.channels[chat], socket.data.id);
   const notify = (event, chat, extra) => {
     const me = socket.data.id;
     io.to('u:' + me).emit(event, { chat, ...extra });
@@ -94,7 +100,8 @@ io.on('connection', socket => {
     const people = {};
     ids.forEach(i => { if (has(db.users, i)) people[i] = pub(i); });
     for (const [cid, c] of Object.entries(db.channels)) {
-      if (c.owner !== id && !c.subs.includes(id)) continue;
+      if (!isMember(c, id)) continue;
+      if (c.group) members(c).forEach(u => people[u.id] = u);
       socket.join('c:' + cid);
       chats[cid] = db.chats[cid] || [];
       people[cid] = channelPub(cid);
@@ -176,7 +183,7 @@ io.on('connection', socket => {
     q = str(q, 40).toLowerCase().replace(/^@/, '');
     const match = u => u.username.includes(q) || u.name.toLowerCase().includes(q);
     const users = Object.keys(db.users).filter(id => id !== socket.data.id).map(pub).filter(match);
-    reply([...users, ...Object.keys(db.channels).map(channelPub).filter(match)].slice(0, 20));
+    reply([...users, ...Object.keys(db.channels).filter(c => !isGroup(c)).map(channelPub).filter(match)].slice(0, 20));
   });
 
   on('decorate', (d, reply) => {
@@ -190,18 +197,56 @@ io.on('connection', socket => {
     reply({ me: own(id) });
   });
 
+  // каналы и групповые чаты может создавать каждый, не больше 20 на человека
+  const tooMany = () => Object.values(db.channels).filter(c => c.owner === socket.data.id).length >= 20;
+
+  function create(cid, data) {
+    db.channels[cid] = data;
+    save();
+    const rooms = [data.owner, ...data.subs].map(i => 'u:' + i);
+    io.in(rooms).socketsJoin('c:' + cid);
+    io.to(rooms).emit('channel', { channel: channelPub(cid), messages: [], members: data.group ? members(data) : [] });
+  }
+
   on('newChannel', (name, reply) => {
     const id = socket.data.id;
     name = str(name, 40);
-    if (!id || !isPremium(id)) return reply({ error: 'Нужен Premium' });
+    if (!id) return reply({ error: 'Войдите заново' });
     if (!name) return reply({ error: 'Введите название' });
-    if (Object.values(db.channels).some(c => c.owner === id)) return reply({ error: 'У вас уже есть канал' });
+    if (tooMany()) return reply({ error: 'Слишком много каналов и чатов' });
     const cid = '#' + crypto.randomUUID();
-    db.channels[cid] = { name, owner: id, subs: [] };
-    save();
-    io.in('u:' + id).socketsJoin('c:' + cid);
-    io.to('u:' + id).emit('channel', { channel: channelPub(cid), messages: [] });
+    create(cid, { name, owner: id, subs: [] });
     reply({ id: cid });
+  });
+
+  on('newGroup', (d, reply) => {
+    const id = socket.data.id;
+    const name = str(d?.name, 40);
+    if (!id) return reply({ error: 'Войдите заново' });
+    if (!name) return reply({ error: 'Введите название' });
+    const list = Array.isArray(d?.members) ? d.members.slice(0, 100) : [];
+    const subs = [...new Set(list)].filter(i => typeof i === 'string' && i !== id && has(db.users, i));
+    if (!subs.length) return reply({ error: 'Выберите хотя бы одного участника' });
+    if (tooMany()) return reply({ error: 'Слишком много каналов и чатов' });
+    const cid = '#' + crypto.randomUUID();
+    create(cid, { name, owner: id, subs, group: true });
+    reply({ id: cid });
+  });
+
+  on('leave', (cid, reply) => {
+    const id = socket.data.id;
+    cid = String(cid || '');
+    if (!id || !inGroup(cid)) return reply({ error: 'Чат не найден' });
+    const c = db.channels[cid];
+    c.subs = c.subs.filter(s => s !== id);
+    // если ушёл создатель, чат переходит следующему участнику
+    if (c.owner === id) c.owner = c.subs.shift();
+    io.in('u:' + id).socketsLeave('c:' + cid);
+    if (c.owner) io.to('c:' + cid).emit('channel', { channel: channelPub(cid), messages: db.chats[cid] || [], members: members(c) });
+    else { delete db.channels[cid]; delete db.chats[cid]; }
+    save();
+    io.to('u:' + id).emit('left', cid);
+    reply({ ok: true });
   });
 
   on('join', (cid, reply) => {
@@ -209,9 +254,37 @@ io.on('connection', socket => {
     cid = String(cid || '');
     if (!id || !isChannel(cid)) return reply({ error: 'Канал не найден' });
     const c = db.channels[cid];
-    if (c.owner !== id && !c.subs.includes(id)) { c.subs.push(id); save(); }
+    // в группу нельзя войти самому, только по приглашению
+    if (c.group && !isMember(c, id)) return reply({ error: 'Чат не найден' });
+    if (!isMember(c, id)) { c.subs.push(id); save(); }
     socket.join('c:' + cid);
-    reply({ channel: channelPub(cid), messages: db.chats[cid] || [] });
+    reply({ channel: channelPub(cid), messages: db.chats[cid] || [], members: c.group ? members(c) : [] });
+  });
+
+  // контакты: добавляем по юзернейму или номеру телефона
+  on('contacts', (_, reply) => {
+    const id = socket.data.id;
+    if (!id) return;
+    reply((db.users[id].contacts || []).filter(i => has(db.users, i)).map(pub));
+  });
+
+  let tries = 0, since = Date.now();
+  on('addContact', (q, reply) => {
+    const id = socket.data.id;
+    if (!id) return reply({ error: 'Войдите заново' });
+    // ограничение, чтобы нельзя было перебирать чужие номера
+    if (Date.now() - since > 3600000) { tries = 0; since = Date.now(); }
+    if (++tries > 30) return reply({ error: 'Слишком много попыток, попробуйте позже' });
+    q = str(q, 40).toLowerCase();
+    let digits = /^\+?[\d\s()-]{10,}$/.test(q) ? q.replace(/\D/g, '') : '';
+    if (digits.length === 11 && digits[0] === '8') digits = '7' + digits.slice(1);
+    const name = q.replace(/^@/, '');
+    const found = name && Object.keys(db.users).find(i => digits ? db.users[i].phone === '+' + digits : db.users[i].username === name);
+    if (!found) return reply({ error: 'Пользователь не найден' });
+    if (found === id) return reply({ error: 'Это вы' });
+    const list = db.users[id].contacts || [];
+    if (!list.includes(found)) { db.users[id].contacts = [...list, found]; save(); }
+    reply({ user: pub(found) });
   });
 
   on('send', d => {
@@ -219,9 +292,9 @@ io.on('connection', socket => {
     const to = String(d?.to || '');
     const text = str(d?.text, 4000);
     if (!me || !text) return;
-    const channel = ownsChannel(to);
-    if (channel ? !isPremium(me) : !validChat(to)) return;
-    const k = channel ? to : chatKey(me, to);
+    const channel = ownsChannel(to), group = inGroup(to);
+    if (!channel && !group && !validChat(to)) return;
+    const k = channel || group ? to : chatKey(me, to);
     const msg = { id: crypto.randomUUID(), from: channel ? to : me, text, time: Date.now() };
     if (!isPremium(me)) msg.text = text.replace(PREMIUM_EMOJI, '$1');
     if (d.fwd) msg.fwd = str(d.fwd, 90);
@@ -229,6 +302,7 @@ io.on('connection', socket => {
     db.chats[k] = [...(db.chats[k] || []), msg].slice(-200);
     save();
     if (channel) return io.to('c:' + to).emit('msg', { chat: to, msg, users: [channelPub(to)] });
+    if (group) return io.to('c:' + to).emit('msg', { chat: to, msg, users: [channelPub(to), pub(me)] });
     io.to('u:' + me).emit('msg', { chat: to, msg, users: [pub(to)] });
     io.to('u:' + to).emit('msg', { chat: me, msg, users: [pub(me)] });
   });
@@ -236,14 +310,14 @@ io.on('connection', socket => {
   on('delete', d => {
     const me = socket.data.id;
     const chat = String(d?.chat || '');
-    const channel = ownsChannel(chat);
-    if (!me || !(channel || validChat(chat))) return;
-    const k = channel ? chat : chatKey(me, chat);
+    const channel = ownsChannel(chat), group = inGroup(chat);
+    if (!me || !(channel || group || validChat(chat))) return;
+    const k = channel || group ? chat : chatKey(me, chat);
     const msg = db.chats[k]?.find(m => m.id === d.id);
     if (!msg || msg.from !== (channel ? chat : me)) return;
     db.chats[k] = db.chats[k].filter(m => m !== msg);
     save();
-    if (channel) return io.to('c:' + chat).emit('deleted', { chat, id: msg.id });
+    if (channel || group) return io.to('c:' + chat).emit('deleted', { chat, id: msg.id });
     notify('deleted', chat, { id: msg.id });
   });
 

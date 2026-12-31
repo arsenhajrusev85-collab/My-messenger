@@ -1,4 +1,4 @@
-let replying = null, shownChat = null;
+let replying = null, shownChat = null, refreshContacts = () => {};
 
 const icons = {
   back: icon('back'),
@@ -118,7 +118,7 @@ function bubble(m) {
   const mine = m.from === me.id;
   const d = el('div', 'msg' + (mine ? ' mine' : ''));
   d.dataset.id = m.id;
-  if (current === 'all' && !mine) d.append(el('div', 'author', person(m.from).name));
+  if ((current === 'all' || person(current).group) && !mine) d.append(el('div', 'author', person(m.from).name));
   if (m.fwd) d.append(el('div', 'author', 'Переслано от ' + m.fwd));
   if (m.reply) {
     const original = chats[current].find(x => x.id === m.reply);

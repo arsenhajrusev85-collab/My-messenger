@@ -85,7 +85,7 @@ function buyWindow() {
 function openPremium() {
   if (!me.premium) {
     return modal('Premium',
-      el('p', '', 'Украшения профиля, особые эмодзи и свой канал.'),
+      el('p', '', 'Украшения профиля и особые эмодзи.'),
       button('Купить', buyWindow));
   }
   const until = el('p', 'sub', 'Действует до ' + new Date(me.premiumUntil).toLocaleString('ru'));
@@ -115,7 +115,6 @@ function openPremium() {
   const text = el('div', '');
   text.append(el('b', '', me.name), el('div', 'sub', 'Ваш чат у других'));
   preview.append(avatarEl(me.id), text);
-  const mine = Object.values(people).find(p => p.channel && p.owner === me.id);
   modal('Premium включён', until,
     el('b', '', 'Рамка аватара'),
     choices('frame', Object.keys(names), (b, v) => b.textContent = names[v]),
@@ -125,7 +124,6 @@ function openPremium() {
     el('b', '', 'Украшение чата в списке'),
     choices('deco', Object.keys(decos), (b, v) => b.textContent = decos[v]),
     preview,
-    mine ? button('Открыть мой канал', () => { closeModal(); openChat(mine.id); }) : button('Создать канал', channelWindow),
     error);
 }
 
@@ -166,6 +164,7 @@ const plainAvatar = avatarEl;
 avatarEl = function (id) {
   const box = plainAvatar(id);
   const person = id === me?.id ? me : people[id];
+  if (person?.group) box.innerHTML = icon('people', 28);
   if (person?.frame) box.classList.add('frame-' + person.frame);
   return box;
 };
@@ -183,19 +182,21 @@ renderChat = function () {
   plainRender();
   const info = people[current];
   if (info?.badge) $('title').append(' ', ...rich(info.badge));
-  const readOnly = !!info?.channel && !(info.owner === me.id && me.premium);
+  const readOnly = !!info?.channel && info.owner !== me.id;
   $('form').hidden = readOnly;
   if (readOnly) $('replyBar').hidden = $('emoji').hidden = true;
   if (info?.channel) $('status').textContent = 'канал · подписчиков: ' + info.subs +
-    (info.owner === me.id ? (me.premium ? ' · вы пишете от канала' : ' · нужен Premium') : '');
+    (info.owner === me.id ? ' · вы пишете от канала' : '');
+  if (info?.group) $('status').textContent = 'чат · участников: ' + info.subs;
 };
 
 const plainOpen = openChat;
 openChat = function (id) {
   plainOpen(id);
-  if (!people[id]?.channel) return;
+  if (!people[id]?.channel && !people[id]?.group) return;
   socket.emit('join', id, res => {
     if (res.error) return;
+    res.members?.forEach(u => people[u.id] = u);
     people[id] = res.channel;
     chats[id] = res.messages;
     renderList();
@@ -229,8 +230,10 @@ start = function (res) {
 };
 
 socket.on('premium', updateMe);
-socket.on('channel', ({ channel, messages }) => {
+socket.on('channel', ({ channel, messages, members }) => {
+  members?.forEach(u => people[u.id] = u);
   people[channel.id] = channel;
   chats[channel.id] = messages;
   renderList();
+  if (current === channel.id) renderChat();
 });

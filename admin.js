@@ -56,7 +56,10 @@ module.exports = (app, io, db, codes, save, premiumChanged) => {
     if (action === 'account' && user) {
       for (const [cid, c] of Object.entries(db.channels)) {
         c.subs = c.subs.filter(s => s !== id);
-        if (c.owner === id) { delete db.channels[cid]; delete db.chats[cid]; }
+        if (c.owner !== id) continue;
+        // группа переходит другому участнику, канал удаляется вместе с владельцем
+        if (c.group && c.subs.length) c.owner = c.subs.shift();
+        else { delete db.channels[cid]; delete db.chats[cid]; }
       }
       delete db.users[id];
       for (const k of Object.keys(db.chats)) {

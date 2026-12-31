@@ -172,7 +172,7 @@
     ['Архив', () => openChat('archive'), 'archive']
   ]);
 
-  $('fab').innerHTML = icon('compose', 28);
+  $('fab').innerHTML = icon('plus', 28);
 
   const nav = el('div', '');
   nav.id = 'nav';
@@ -202,7 +202,7 @@
     searchMode(false);
     section = 'contacts';
     drawNav();
-    socket.emit('search', '', users => {
+    socket.emit('contacts', null, users => {
       if (section !== 'contacts') return;
       users.forEach(u => people[u.id] = u);
       found = users;
@@ -250,11 +250,12 @@
 
     const rows = ids.map(id => {
       const user = found?.find(u => u.id === id);
-      const item = row(id, user && (user.username ? '@' + user.username : 'Написать сообщение'));
+      const item = row(id, user && (user.username ? '@' + user.username : user.channel ? 'Канал' : 'Написать сообщение'));
       if (unread[id]) item.querySelector('.date').classList.add('new');
       return item;
     });
-    if (!rows.length) rows.push(el('div', 'sub empty', 'Никого не найдено'));
+    if (!rows.length) rows.push(el('div', 'sub empty',
+      section === 'contacts' ? 'Контактов пока нет. Нажмите «+», чтобы добавить' : 'Никого не найдено'));
     $('list').replaceChildren(...rows);
     drawNav();
   };
@@ -275,5 +276,6 @@
   $('searchBtn').innerHTML = lens;
   $('searchBtn').onpointerdown = e => e.preventDefault();
   $('searchBtn').onclick = () => searchMode(!searching && !$('search').value);
-  $('fab').onclick = () => searchMode(true);
+  // обновить вкладку «Контакты» после добавления
+  refreshContacts = () => { if (section === 'contacts') contacts(); };
 })();
