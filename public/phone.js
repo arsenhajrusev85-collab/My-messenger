@@ -210,15 +210,36 @@
     });
   }
 
+  // Настройки лежат на экране профиля, ниже полей
+  const panel = el('div', '');
+  panel.id = 'settingsPanel';
+  panel.append(el('b', '', 'Настройки'));
+  [['Premium', 'star', () => openPremium()],
+    ['Архив', 'archive', () => { show('app'); openChat('archive'); }],
+    ['Выйти из аккаунта', 'exit', () => sheet([
+      ['Да, выйти', () => $('logout').click(), 'exit'],
+      ['Отмена', () => {}]
+    ])]
+  ].forEach(([label, name, action]) => {
+    const item = el('button', '', label);
+    item.type = 'button';
+    item.insertAdjacentHTML('afterbegin', icon(name, 22));
+    item.onclick = action;
+    panel.append(item);
+  });
+  $('profileScreen').append(panel);
+
+  const plainProfile = openProfile;
+  openProfile = function (edit) {
+    plainProfile(edit);
+    panel.hidden = !edit; // при регистрации настроек ещё нет
+    $('profileScreen').scrollTop = 0;
+  };
+
+  // шестерёнка открывает тот же экран сразу на настройках
   function settings() {
-    sheet([
-      ['Настройки профиля', () => openProfile(true), 'person'],
-      ['Premium', () => openPremium(), 'star'],
-      ['Выйти из аккаунта', () => sheet([
-        ['Да, выйти', () => $('logout').click(), 'exit'],
-        ['Отмена', () => {}]
-      ]), 'exit']
-    ]);
+    openProfile(true);
+    panel.scrollIntoView();
   }
 
   renderList = function () {
