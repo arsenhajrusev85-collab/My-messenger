@@ -98,6 +98,8 @@
         card.append(pic(drop, 'pic'), richEl('span', '', drop === 'stars' ? info.refund + ' :star: назад' : NAMES[drop]), el('b', '', chance + '%'));
         drops.append(card);
       });
+      // четыре варианта ровнее смотрятся квадратом
+      if (drops.children.length === 4) drops.style.gridTemplateColumns = '1fr 1fr';
       const error = el('p', 'error');
       let busy = false; // двойное нажатие не должно купить два ящика
       const buy = (thenOpen) => {

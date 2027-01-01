@@ -35,7 +35,7 @@ const isChannel = id => has(db.channels, id);
 
 const CASES = {
   xmas: { name: '2027 Christmas Case', price: 5000, refund: 1000, drops: { bag: 1, sock: 5000 } },
-  animal: { name: 'Animal Case', price: 5000, refund: 0, drops: { bear: 5000, dog: 2500, unicorn: 2500 } }
+  animal: { name: 'Animal Case', price: 750, refund: 150, drops: { bear: 5000, dog: 2500, unicorn: 100 } }
 };
 // сколько каких ящиков у человека; раньше тут было просто число новогодних
 const counts = c => typeof c === 'number' ? { xmas: c } : c || {};
