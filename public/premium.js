@@ -19,20 +19,29 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 // ===== Новогодние украшения строки чата, их видят собеседники =====
 (() => {
   const url = (w, h, body) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`)}")`;
-  const lamp = (x, color) => `<circle cx="${x}" cy="11" r="7" fill="${color}" opacity=".3"/><ellipse cx="${x}" cy="11" rx="3" ry="4.500" fill="${color}"/>`;
-  const garland = url(72, 20, `<path d="M0 2q18 10 36 0t36 0" fill="none" stroke="#2f8a5b" stroke-width="2"/>${lamp(18, '#ff5a5f')}${lamp(54, '#ffd45c')}`);
-  const ball = (x, y, color) => `<path d="M${x} 0V${y - 10}" stroke="#9aa4ba"/><rect x="${x - 3}" y="${y - 12}" width="6" height="4" fill="#ffd45c"/><circle cx="${x}" cy="${y}" r="9" fill="${color}"/><path d="M${x - 5} ${y - 2}q1-4 5-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/>`;
-  const toys = url(96, 62, ball(14, 34, '#e5484d') + ball(46, 46, '#5b8cff') + ball(78, 28, '#35b46f'));
-  const tree = url(84, 62, '<path d="M28 6L14 26h8L8 46h40L34 26h8z" fill="#2f9e64"/><rect x="24" y="46" width="8" height="10" fill="#8a5a35"/><path d="M28 0l2 5h5l-4 3 2 5-5-3-5 3 2-5-4-3h5z" fill="#ffd45c"/><circle cx="22" cy="30" r="3" fill="#e5484d"/><circle cx="34" cy="38" r="3" fill="#ffd45c"/><rect x="52" y="38" width="24" height="18" rx="2" fill="#e5484d"/><path d="M64 38v18M52 46h24M64 38q-9-10-10-2M64 38q9-10 10-2" fill="none" stroke="#ffd45c" stroke-width="2.500"/>');
-  const santa = url(96, 62, '<path d="M6 40C10 20 24 10 40 20l-6 6 4 14z" fill="#e5484d"/><rect x="3" y="39" width="38" height="11" rx="5.500" fill="#fff"/><circle cx="41" cy="23" r="6" fill="#fff"/><path d="M60 14h18v24c0 10-7 18-16 18-7 0-13-3-13-9s8-6 11-10z" fill="#e5484d"/><rect x="57" y="10" width="24" height="10" rx="4" fill="#fff"/><circle cx="69" cy="30" r="2" fill="#fff"/><circle cx="66" cy="40" r="2" fill="#fff"/>');
+  const { place, spark, flake } = XArt;
+  const lamp = (x, y, light, color) => `<radialGradient id="o${x}"><stop offset="0" stop-color="${color}" stop-opacity=".8"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="p${x}" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="${light}"/><stop offset="1" stop-color="${color}"/></radialGradient>` +
+    `<circle cx="${x}" cy="${y}" r="9" fill="url(#o${x})"/><rect x="${x - 2}" y="${y - 7}" width="4" height="3" fill="#3c4a5e"/><ellipse cx="${x}" cy="${y}" rx="3.200" ry="4.800" fill="url(#p${x})"/>`;
+  // еловая веточка с огоньками, повторяется по всей ширине строки
+  let needles = '';
+  for (let i = 0; i < 24; i++) needles += `M${i * 3} ${(3 + Math.sin(i / 24 * Math.PI) * 5).toFixed(1)}l-2 6M${i * 3} ${(3 + Math.sin(i / 24 * Math.PI) * 5).toFixed(1)}l4 -4`;
+  const garland = url(72, 26, `<path d="${needles}" stroke="#248a56" stroke-width="1.500" stroke-linecap="round"/><path d="M0 3q36 12 72 0" fill="none" stroke="#6b4a2a" stroke-width="1.200"/>` +
+    lamp(18, 15, '#ff9a9f', '#ff3b48') + lamp(54, 15, '#ffe27a', '#ffb800') + '<circle cx="0" cy="3" r="2.500" fill="#e0293d"/><circle cx="72" cy="3" r="2.500" fill="#e0293d"/>');
+  const hang = (x, y, size, color, pattern) => `<path d="M${x} 0V${y + 2}" stroke="#d9b45a"/>` + place('bauble', x - size / 2, y, size, { color, pattern });
+  const toys = url(100, 66, hang(18, 22, 30, 'red', 0) + hang(50, 32, 32, 'blue', 1) + hang(82, 14, 30, 'gold', 2) +
+    spark(34, 16, 4, '', '#ffe9a8') + spark(68, 54, 3.500, '', '#ffe9a8'));
+  const tree = url(92, 66, place('tree', 0, 1, 64) + place('gift', 52, 34, 32, { color: 'red' }) + place('gift', 72, 45, 20, { color: 'blue' }) +
+    flake(70, 14, 5, '#cfe6ff', 1) + flake(86, 30, 3.500, '#cfe6ff', .8));
+  const santa = url(104, 66, place('santa', 0, 1, 66) + place('sock', 66, 12, 40) + flake(66, 10, 4.500, '#cfe6ff', 1) + spark(64, 52, 4, '', '#ffe9a8'));
 
   // у каждого украшения свой цвет фона и картинки справа
   const styles = {
     garland: [`${garland} left top repeat-x`, 'linear-gradient(120deg, #1d3a35, #1a2233)'],
-    toys: [`${toys} right 34px top no-repeat`, 'linear-gradient(120deg, #2b2450, #1a2233)'],
-    tree: [`${tree} right 34px bottom no-repeat`, 'linear-gradient(120deg, #16382a, #1a2233)'],
-    santa: [`${santa} right 34px center no-repeat`, 'linear-gradient(120deg, #4a1f2a, #1a2233)'],
-    all: [`${garland} left top repeat-x`, `${toys} right 108px top no-repeat`, `${tree} right 26px bottom no-repeat`, 'linear-gradient(120deg, #4a1f2a, #16382a)']
+    toys: [`${toys} right 46px top / auto 56px no-repeat`, 'linear-gradient(120deg, #2b2450, #1a2233)'],
+    tree: [`${tree} right 46px bottom / auto 56px no-repeat`, 'linear-gradient(120deg, #16382a, #1a2233)'],
+    santa: [`${santa} right 46px center / auto 56px no-repeat`, 'linear-gradient(120deg, #4a1f2a, #1a2233)'],
+    all: [`${garland} left top repeat-x`, `${toys} right 118px top / auto 36px no-repeat`, `${tree} right 46px bottom / auto 52px no-repeat`, 'linear-gradient(120deg, #4a1f2a, #16382a)']
   };
   const css = Object.entries(styles).map(([name, layers]) =>
     `html body #list .row.deco-${name}, html body .deco-preview.deco-${name} { background: ${layers.join(', ')}; }`).join('\n');
@@ -42,6 +51,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
     html body .row.deco, .deco-preview.deco { border: 1px solid #ffd45c66; }
     .row.deco .info, .deco-preview div { text-shadow: 0 1px 3px #000, 0 0 6px #000; }
     .row.deco .info .preview { color: #d5dbea; }
+    /* текст не залезает на игрушки */
+    .row.deco .info .preview { margin-right: 118px; }
     .deco-preview { display: flex; align-items: center; gap: 12px; flex: none; height: 72px; padding: 0 12px; border-radius: 22px; background: #212736; }
     .deco-preview .ava { width: 48px; height: 48px; flex: none; display: grid; place-items: center; overflow: visible; }
     .deco-preview .ava img { width: 100%; height: 100%; object-fit: cover; }
