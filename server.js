@@ -14,7 +14,7 @@ const io = new Server(server);
 // подключаем chat.js к странице мессенджера
 app.get(['/', '/index.html'], (req, res) => {
   const page = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
-  res.send(page.replace('</body>', '<script src="/chat.js"></script>\n<script src="/premium.js"></script>\n<script src="/create.js"></script>\n<script src="/abuse.js"></script>\n<script src="/stars.js"></script>\n<script src="/gifts.js"></script>\n<script src="/trade.js"></script>\n<script src="/profile.js"></script>\n</body>'));
+  res.send(page.replace('</body>', '<script src="/chat.js"></script>\n<script src="/premium.js"></script>\n<script src="/create.js"></script>\n<script src="/abuse.js"></script>\n<script src="/stars.js"></script>\n<script src="/gifts.js"></script>\n<script src="/trade.js"></script>\n<script src="/profile.js"></script>\n<script src="/select.js"></script>\n</body>'));
 });
 app.use(express.static(path.join(__dirname, 'public')));
 
