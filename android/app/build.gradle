@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 
 android {
     namespace 'com.onrender.my_messenger_a0rc.twa'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'com.onrender.my_messenger_a0rc.twa'
         minSdk 23

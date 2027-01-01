@@ -21,9 +21,9 @@ mv "$T/sdk/cmdline-tools/cmdline-tools" "$T/sdk/cmdline-tools/latest"
 export ANDROID_HOME="$T/sdk"
 SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
 (yes || true) | "$SM" --licenses >/dev/null
-"$SM" "platforms;android-35" "build-tools;34.0.0" >/dev/null
+"$SM" "platforms;android-36" "build-tools;35.0.0" >/dev/null
 
-curl -fsSL -o "$T/gradle.zip" "https://services.gradle.org/distributions/gradle-8.9-bin.zip"
+curl -fsSL -o "$T/gradle.zip" "https://services.gradle.org/distributions/gradle-8.11.1-bin.zip"
 unzip -qo "$T/gradle.zip" -d "$T"
 
 # значки берём из логотипа мессенджера
@@ -31,9 +31,9 @@ mkdir -p app/src/main/res/drawable-nodpi app/src/main/res/mipmap-xxxhdpi
 cp ../public/icon-512.png app/src/main/res/drawable-nodpi/logo.png
 cp ../public/icon-192.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
 
-"$T/gradle-8.9/bin/gradle" --no-daemon -q assembleRelease
+"$T/gradle-8.11.1/bin/gradle" --no-daemon -q assembleRelease
 APK=app/build/outputs/apk/release/app-release.apk
-"$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$APK"
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK"
 
 rm -rf out && mkdir out
 cp "$APK" out/GMessenger.apk
