@@ -192,7 +192,106 @@ window.XArt = (() => {
     return '<path d="M24 21q8-9 20-6 6-6 15-1 12-2 17 8-6 5-10 0-5 7-11 1-6 4-10-2-7 7-11 0-5 4-10 0z" fill="#fff"/>';
   }
 
-  const draw = { bauble, sock, star, hat, santa, tree, gift, bag, crate };
+  // ===== Животные из Animal Case =====
+  function bear() {
+    const n = ++uid, fur = 'f' + n, light = 'l' + n, scarf = 's' + n;
+    const limb = (cx, cy, rx, ry, turn = 0) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" transform="rotate(${turn} ${cx} ${cy})" fill="url(#${fur})" stroke="#a96a2c" stroke-width="1"/>`;
+    return `<defs>${round(fur, ['#ffd79a', '#e3a155', '#a96a2c'])}${round(light, ['#fff6e4', '#fbe2b8', '#e9bd84'])}${down(scarf, ['#5ec8ff', '#2368d8'])}</defs>
+      <ellipse cx="50" cy="95" rx="36" ry="4" fill="#000" opacity=".28"/>
+      ${limb(50, 71, 25, 23)}
+      <ellipse cx="50" cy="74" rx="15" ry="15" fill="url(#${light})"/>
+      <ellipse cx="50" cy="74" rx="12" ry="12" fill="none" stroke="#c98f4e" stroke-width="1" stroke-dasharray="3 3"/>
+      ${limb(26, 68, 9, 15, 34)}${limb(74, 68, 9, 15, -34)}
+      ${limb(28, 85, 14, 11, -12)}${limb(72, 85, 14, 11, 12)}
+      <g fill="url(#${light})"><ellipse cx="25" cy="87" rx="7" ry="6"/><ellipse cx="75" cy="87" rx="7" ry="6"/><circle cx="19" cy="79" r="2.300"/><circle cx="26" cy="77.500" r="2.300"/><circle cx="74" cy="77.500" r="2.300"/><circle cx="81" cy="79" r="2.300"/></g>
+      ${limb(24, 17, 12, 12)}${limb(76, 17, 12, 12)}
+      <circle cx="24" cy="17" r="6.500" fill="url(#${light})"/><circle cx="76" cy="17" r="6.500" fill="url(#${light})"/>
+      ${limb(50, 34, 29, 26)}
+      <ellipse cx="50" cy="44" rx="14" ry="11" fill="url(#${light})"/>
+      <ellipse cx="50" cy="38.500" rx="6" ry="4.200" fill="#5a3013"/><ellipse cx="48" cy="37" rx="2" ry="1.100" fill="#fff" opacity=".6"/>
+      <path d="M50 42.500v4M43 46q3 4 7 .500 4 3.500 7-.500" fill="none" stroke="#5a3013" stroke-width="1.800" stroke-linecap="round"/>
+      <ellipse cx="37" cy="31" rx="4" ry="5" fill="#33190a"/><ellipse cx="63" cy="31" rx="4" ry="5" fill="#33190a"/>
+      <circle cx="38.500" cy="29" r="1.700" fill="#fff"/><circle cx="64.500" cy="29" r="1.700" fill="#fff"/>
+      <ellipse cx="30" cy="41" rx="5" ry="3.200" fill="#ff7b7b" opacity=".5"/><ellipse cx="70" cy="41" rx="5" ry="3.200" fill="#ff7b7b" opacity=".5"/>
+      <path d="M28 54q22 13 44 0l2 8q-24 13-48 0z" fill="url(#${scarf})"/>
+      <path d="M62 62l9-2 5 22-10 3z" fill="url(#${scarf})"/><path d="M66 85l1 4M70 84l2 4M74 83l2 4" stroke="#2368d8" stroke-width="1.800" stroke-linecap="round"/>
+      <path d="M38 61l-1 7M50 63v7M66 72l9-2" stroke="#fff" stroke-width="2.500" opacity=".7"/>
+      <path d="M58 11l10 3-3 10-10-3z" fill="#e9bd84" stroke="#8d561f" stroke-width="1" stroke-dasharray="2 1.500"/>`;
+  }
+
+  function dog() {
+    const n = ++uid, fur = 'f' + n, ear = 'e' + n, light = 'l' + n, gold = 'g' + n, cap = 'c' + n, glass = 'k' + n;
+    // звенья цепи идут по дуге под мордой
+    let links = '';
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12, x = 24 + 52 * t, y = 71 + 38 * t * (1 - t) * 1.5, turn = (0.5 - t) * -70 + (i % 2 ? 90 : 0);
+      links += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="4.200" ry="2.700" transform="rotate(${turn.toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" fill="none" stroke="url(#${gold})" stroke-width="2.200"/>`;
+    }
+    return `<defs>${round(fur, ['#ffcf8f', '#e6954a', '#a85a1f'])}${side(ear, ['#a85a1f', '#7a3d12'])}${round(light, ['#fffdf8', '#fdeed6', '#e7c9a0'])}
+        ${down(gold, GOLD)}${side(cap, ['#ff5a66', '#d41f36', '#8f0f22'])}<linearGradient id="${glass}" x1="0" y1="0" x2="1" y2="1">${stops(['#4a5578', '#0d1020', '#05060c'])}</linearGradient></defs>
+      <ellipse cx="50" cy="96" rx="34" ry="3.500" fill="#000" opacity=".28"/>
+      <path d="M21 96q-2-32 29-36 31 4 29 36z" fill="url(#${fur})"/>
+      <path d="M35 96q-2-24 15-30 17 6 15 30z" fill="url(#${light})"/>
+      <path d="M26 34Q10 20 14 47q2 14 17 12zM74 34q16-14 12 13-2 14-17 12z" fill="url(#${ear})"/>
+      <ellipse cx="50" cy="44" rx="28" ry="26" fill="url(#${fur})"/>
+      <path d="M50 30q-5 14-16 22-4 16 16 18 20-2 16-18-11-8-16-22z" fill="url(#${light})"/>
+      <ellipse cx="50" cy="53" rx="7.500" ry="5.500" fill="#241410"/><ellipse cx="47.500" cy="51" rx="2.500" ry="1.400" fill="#fff" opacity=".55"/>
+      <path d="M50 58v4M40 61q4 5 10 1 6 4 10-1" fill="none" stroke="#3a2016" stroke-width="2" stroke-linecap="round"/>
+      <path d="M47 64q1 9 7 7 3-3 2-8-4 2-9 1z" fill="#ff7288"/><path d="M51.500 65v4" stroke="#d94a63" stroke-width="1"/>
+      <path d="M22 38h56" stroke="#0d1020" stroke-width="2.500"/>
+      <path d="M24 35h23q0 13-11 13T24 35zM53 35h23q-1 13-12 13T53 35z" fill="url(#${glass})" stroke="url(#${gold})" stroke-width="1.800" stroke-linejoin="round"/>
+      <path d="M28 38l6-1M57 38l6-1M29 42l2-1M58 42l2-1" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+      <path d="M25 27Q26 3 50 3t25 24q-25-9-50 0z" fill="url(#${cap})"/>
+      <path d="M50 4v16M36 7q-5 8-4 16M64 7q5 8 4 16" fill="none" stroke="#000" stroke-width="1" opacity=".22"/>
+      <path d="M71 21q22-4 27 5-9 7-26 2z" fill="#1c2030"/><path d="M74 24q12-2 20 2" fill="none" stroke="#fff" stroke-width="1" opacity=".3"/>
+      <circle cx="50" cy="4" r="3" fill="url(#${gold})"/>
+      <circle cx="50" cy="15" r="6.500" fill="url(#${gold})"/>${spark(50, 15, 5)}
+      ${links}
+      <circle cx="50" cy="87" r="9" fill="url(#${gold})" stroke="#a86c07" stroke-width="1.500"/>
+      <path d="M53.500 83q-6-3-8 2t3 7q4 1 5-1v-3.500h-3.500" fill="none" stroke="#7a4a02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+
+  function unicorn() {
+    const n = ++uid, coat = 'c' + n, mane = 'm' + n, horn = 'h' + n, halo = 'a' + n, nose = 'p' + n;
+    return `<defs>${round(coat, ['#ffffff', '#eef1ff', '#bfc6ea'])}<linearGradient id="${mane}" x1="0" y1="0" x2="1" y2="1">${stops(['#ff4fd8', '#9d5cff', '#22d3ff'])}</linearGradient>
+        ${down(horn, ['#c9fbff', '#27f3ff', '#b14cff', '#ff3fd0'])}<radialGradient id="${halo}"><stop offset="0" stop-color="#35eaff" stop-opacity=".85"/><stop offset=".55" stop-color="#c04cff" stop-opacity=".35"/><stop offset="1" stop-color="#c04cff" stop-opacity="0"/></radialGradient>
+        ${round(nose, ['#ffe3ee', '#ffc2d8', '#eb93b5'])}</defs>
+      <ellipse cx="50" cy="96" rx="30" ry="3.500" fill="#000" opacity=".28"/>
+      <path d="M35 28C12 30 16 48 14 58S4 74 10 86q6-8 11-7-3 10 5 17 2-12 12-14zM65 28c23 2 19 20 21 30s10 16 4 28q-6-8-11-7 3 10-5 17-2-12-12-14z" fill="url(#${mane})"/>
+      <path d="M30 96q0-24 20-28 20 4 20 28z" fill="url(#${coat})"/>
+      <path d="M32 34L24 10q15 3 19 17zM68 34l8-24q-15 3-19 17z" fill="url(#${coat})"/>
+      <path d="M32 27l-4-12q8 4 10 11zM68 27l4-12q-8 4-10 11z" fill="#ff9ec7"/>
+      <path d="M27 47q0-23 23-23t23 23q0 12-7 21 1 16-16 16t-16-16q-7-9-7-21z" fill="url(#${coat})"/>
+      <ellipse cx="50" cy="70" rx="16" ry="12.500" fill="url(#${nose})"/>
+      <ellipse cx="44" cy="68" rx="2" ry="2.800" fill="#b55a80"/><ellipse cx="56" cy="68" rx="2" ry="2.800" fill="#b55a80"/>
+      <path d="M44 76q6 4 12 0" fill="none" stroke="#b55a80" stroke-width="1.800" stroke-linecap="round"/>
+      <ellipse cx="38" cy="49" rx="4.500" ry="6" fill="#2a1b52"/><ellipse cx="62" cy="49" rx="4.500" ry="6" fill="#2a1b52"/>
+      <circle cx="39.600" cy="46.500" r="2" fill="#fff"/><circle cx="63.600" cy="46.500" r="2" fill="#fff"/><circle cx="36.500" cy="52" r="1" fill="#8ff3ff"/><circle cx="60.500" cy="52" r="1" fill="#8ff3ff"/>
+      <path d="M33 45l-5-3M34 42l-3-4M67 45l5-3M66 42l3-4" stroke="#2a1b52" stroke-width="1.800" stroke-linecap="round"/>
+      <ellipse cx="33" cy="60" rx="4.500" ry="2.800" fill="#ff7fb4" opacity=".55"/><ellipse cx="67" cy="60" rx="4.500" ry="2.800" fill="#ff7fb4" opacity=".55"/>
+      <ellipse class="glow" cx="50" cy="16" rx="17" ry="23" fill="url(#${halo})"/>
+      <path d="M50 0l7.500 31q-7.500 4-15 0z" fill="url(#${horn})" stroke="#fff" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M47.500 11l6 3M45.800 18l9.500 4M44 25l12.500 5" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/>
+      <path d="M43 28q-17-2-17 18 6-9 12-8-3-5 5-10zM44 28q10-6 19 2-9-1-12 5 0-6-7-7z" fill="url(#${mane})"/>
+      ${spark(70, 8, 5, '', '#8ff3ff')}${spark(30, 5, 4, '', '#ff9df0')}`;
+  }
+
+  // ящик с лапой для Animal Case
+  function zoo() {
+    const n = ++uid, box = 'r' + n, lid = 'l' + n, gold = 'g' + n;
+    return `<defs>${down(box, ['#8b4be8', '#3d1680'])}${down(lid, ['#33e0d0', '#0c7d8a'])}${down(gold, GOLD)}</defs>
+      <ellipse cx="50" cy="92" rx="42" ry="4.500" fill="#000" opacity=".3"/>
+      <rect x="10" y="48" width="80" height="42" rx="8" fill="url(#${box})"/>
+      <path d="M10 48V38q0-20 22-20h36q22 0 22 20v10z" fill="url(#${lid})"/>
+      <path d="M18 31q6-8 17-8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".45"/>
+      <path d="M22 20h8v70h-8zM70 20h8v70h-8z" fill="url(#${gold})"/>
+      <rect x="8" y="44" width="84" height="9" rx="3" fill="url(#${gold})"/>
+      <circle cx="50" cy="62" r="18" fill="url(#${gold})" stroke="#a86c07" stroke-width="1.500"/>
+      <g fill="#4a2a86"><ellipse cx="50" cy="68" rx="8" ry="6.500"/><circle cx="39.500" cy="60" r="3.500"/><circle cx="46" cy="53.500" r="3.800"/><circle cx="54" cy="53.500" r="3.800"/><circle cx="60.500" cy="60" r="3.500"/></g>
+      ${spark(15, 16, 6, '', '#8ff3ff')}${spark(89, 28, 5, '', '#ff9df0')}`;
+  }
+
+  const draw = { bauble, sock, star, hat, santa, tree, gift, bag, crate, bear, dog, unicorn, zoo };
   const body = (name, options) => draw[name](options);
   // вставить модельку внутрь другого рисунка
   const place = (name, x, y, size, options) => `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 100 100" overflow="visible">${body(name, options)}</svg>`;

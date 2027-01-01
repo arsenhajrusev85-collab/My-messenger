@@ -33,6 +33,14 @@ const PREMIUM_EMOJI = /:(crown|diamond|star|rocket|cat|ghost|moon|bolt):/g;
 const isPremium = id => (db.users[id]?.premiumUntil || 0) > Date.now();
 const isChannel = id => has(db.channels, id);
 
+const CASES = {
+  xmas: { name: '2027 Christmas Case', price: 5000, refund: 1000, drops: { bag: 1, sock: 5000 } },
+  animal: { name: 'Animal Case', price: 5000, refund: 0, drops: { bear: 5000, dog: 2500, unicorn: 2500 } }
+};
+// сколько каких ящиков у человека; раньше тут было просто число новогодних
+const counts = c => typeof c === 'number' ? { xmas: c } : c || {};
+const held = id => counts(db.users[id].cases);
+
 const pub = id => {
   const u = db.users[id];
   const premium = isPremium(id);
@@ -212,36 +220,50 @@ io.on('connection', socket => {
     reply({ theirs: (has(db.users, other) && db.users[other].keys) || [], mine: db.users[id].keys || [] });
   });
 
-  // кейс: выпадение решает только сервер. Шансы из 10000
-  const CASE = { name: '2027 Christmas Case', price: 5000, refund: 1000, sock: 5000, bag: 1 };
+  // кейсы: выпадение решает только сервер. Шансы из 10000, остаток возвращается звёздами
+  const caseKind = k => has(CASES, String(k)) ? String(k) : 'xmas';
 
-  on('case', (_, reply) => reply({ name: CASE.name, price: CASE.price, refund: CASE.refund,
-    odds: { sock: CASE.sock / 100, bag: CASE.bag / 100, stars: (10000 - CASE.sock - CASE.bag) / 100 },
-    have: db.users[socket.data.id]?.cases || 0 }));
-
-  // купленный ящик лежит в инвентаре, пока его не откроют или не обменяют
-  on('buyCase', (_, reply) => {
-    const id = socket.data.id;
-    if (!id) return reply({ error: 'Войдите заново' });
-    const me = db.users[id];
-    if ((me.stars || 0) < CASE.price) return reply({ error: 'Не хватает звёзд' });
-    me.stars -= CASE.price;
-    me.cases = (me.cases || 0) + 1;
-    save();
-    io.to('u:' + id).emit('stars', { stars: me.stars });
-    reply({ stars: me.stars, cases: me.cases });
+  on('case', (kind, reply) => {
+    kind = caseKind(kind);
+    const box = CASES[kind];
+    const odds = Object.fromEntries(Object.entries(box.drops).map(([k, n]) => [k, n / 100]));
+    const rest = 10000 - Object.values(box.drops).reduce((a, n) => a + n, 0);
+    if (rest) odds.stars = rest / 100;
+    const uid = socket.data.id;
+    reply({ id: kind, name: box.name, price: box.price, refund: box.refund, odds, have: uid ? held(uid)[kind] || 0 : 0 });
   });
 
-  on('openCase', (_, reply) => {
+  on('cases', (_, reply) => reply(Object.entries(CASES).map(([id, c]) =>
+    ({ id, name: c.name, price: c.price, have: socket.data.id ? held(socket.data.id)[id] || 0 : 0 }))));
+
+  // купленный ящик лежит в инвентаре, пока его не откроют или не обменяют
+  on('buyCase', (kind, reply) => {
     const id = socket.data.id;
     if (!id) return reply({ error: 'Войдите заново' });
+    kind = caseKind(kind);
     const me = db.users[id];
-    if (!me.cases) return reply({ error: 'В инвентаре нет ящиков' });
-    me.cases -= 1;
-    const roll = crypto.randomInt(10000);
-    const won = roll < CASE.bag ? 'bag' : roll < CASE.bag + CASE.sock ? 'sock' : 'stars';
+    if ((me.stars || 0) < CASES[kind].price) return reply({ error: 'Не хватает звёзд' });
+    me.stars -= CASES[kind].price;
+    me.cases = { ...held(id), [kind]: (held(id)[kind] || 0) + 1 };
+    save();
+    io.to('u:' + id).emit('stars', { stars: me.stars });
+    reply({ stars: me.stars, cases: me.cases[kind] });
+  });
+
+  on('openCase', (kind, reply) => {
+    const id = socket.data.id;
+    if (!id) return reply({ error: 'Войдите заново' });
+    kind = caseKind(kind);
+    const me = db.users[id], box = CASES[kind];
+    if (!held(id)[kind]) return reply({ error: 'В инвентаре нет таких ящиков' });
+    me.cases = { ...held(id), [kind]: held(id)[kind] - 1 };
+    let roll = crypto.randomInt(10000), won = 'stars';
+    for (const [k, n] of Object.entries(box.drops)) {
+      if (roll < n) { won = k; break; }
+      roll -= n;
+    }
     let num = 0;
-    if (won === 'stars') me.stars = (me.stars || 0) + CASE.refund;
+    if (won === 'stars') me.stars = (me.stars || 0) + box.refund;
     else {
       // у каждого подарка свой порядковый номер
       db.minted ||= {};
@@ -250,21 +272,22 @@ io.on('connection', socket => {
     }
     save();
     io.to('u:' + id).emit('stars', { stars: me.stars || 0 });
-    reply({ won, num, stars: me.stars || 0, cases: me.cases });
+    reply({ won, num, stars: me.stars || 0, cases: me.cases[kind] });
   });
 
   // ===== Обмен подарками и ящиками, только между людьми с Premium =====
   const giftKey = g => g.kind + ':' + g.num;
-  const stock = uid => ({ gifts: [...(db.users[uid].gifts || [])].reverse(), cases: db.users[uid].cases || 0 });
+  const stock = uid => ({ gifts: [...(db.users[uid].gifts || [])].reverse(), cases: held(uid) });
   // разбирает одну сторону обмена; null, если у хозяина этого нет
   function side(d, uid) {
     const list = Array.isArray(d?.gifts) ? d.gifts : [];
-    const cases = Number(d?.cases || 0);
-    if (list.length > 50 || !Number.isInteger(cases) || cases < 0 || cases > (db.users[uid].cases || 0)) return null;
+    const want = Object.entries(counts(d?.cases)).filter(([, n]) => n !== 0);
+    if (list.length > 50 || !want.every(([k, n]) => has(CASES, k) && Number.isInteger(n) && n > 0 && n <= (held(uid)[k] || 0))) return null;
     const gifts = [...new Set(list.map(String))];
     const owned = new Set((db.users[uid].gifts || []).map(giftKey));
-    return gifts.every(k => owned.has(k)) ? { gifts, cases } : null;
+    return gifts.every(k => owned.has(k)) ? { gifts, cases: Object.fromEntries(want) } : null;
   }
+  const size = part => part.gifts.length + Object.keys(part.cases).length;
   const trades = () => (db.trades ||= {});
   const tradeView = t => ({ id: t.id, from: pub(t.from), to: pub(t.to), give: t.give, take: t.take });
   const ping = (uid, data) => io.to('u:' + uid).emit('trade', data);
@@ -294,7 +317,7 @@ io.on('connection', socket => {
       return reply({ error: 'Слишком много предложений, отмените старые' });
     const give = side(d.give, id), take = side(d.take, to);
     if (!give || !take) return reply({ error: 'Этих предметов уже нет, откройте обмен заново' });
-    if (!give.gifts.length && !give.cases && !take.gifts.length && !take.cases) return reply({ error: 'Выберите, что менять' });
+    if (!size(give) && !size(take)) return reply({ error: 'Выберите, что менять' });
     const trade = { id: crypto.randomUUID(), from: id, to, give, take, time: Date.now() };
     trades()[trade.id] = trade;
     save();
@@ -326,8 +349,10 @@ io.on('connection', socket => {
       const moved = (from.gifts || []).filter(g => what.gifts.includes(giftKey(g)));
       from.gifts = (from.gifts || []).filter(g => !moved.includes(g));
       into.gifts = [...(into.gifts || []), ...moved];
-      from.cases = (from.cases || 0) - what.cases;
-      into.cases = (into.cases || 0) + what.cases;
+      for (const [k, n] of Object.entries(counts(what.cases))) {
+        from.cases = { ...held(a), [k]: held(a)[k] - n };
+        into.cases = { ...held(b), [k]: (held(b)[k] || 0) + n };
+      }
     };
     move(t.from, t.to, t.give);
     move(t.to, t.from, t.take);

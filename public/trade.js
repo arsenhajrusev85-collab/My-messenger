@@ -1,10 +1,11 @@
 // ===== Инвентарь и обмен =====
 (() => {
-  const { NAMES, pic, caseWindow } = Gifts;
-  const CRATE = 'Ящик 2027';
+  const { NAMES, CRATES, pic, casesMenu } = Gifts;
+  const owned = cases => Object.entries(cases).filter(([, n]) => n > 0);
 
   document.head.insertAdjacentHTML('beforeend', `<style>
     .drop-card.crate { border-color: #2fb06a; }
+    .drop-card.zoo { border-color: #33e0d0; }
     button.drop-card { color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
     .drop-card.sel { border-color: #5b8cff; background: #5b8cff33; box-shadow: 0 0 0 2px #5b8cff; }
     .trade-title { color: #8fb0ff; font-weight: 700; }
@@ -30,14 +31,14 @@
 
   // ---------- инвентарь ----------
   function inventory() {
-    socket.emit('case', null, info => socket.emit('gifts', me.id, gifts => {
-      const grid = el('div', 'drops');
-      if (info.have) grid.append(card('crate', CRATE, '×' + info.have));
+    socket.emit('cases', null, list => socket.emit('gifts', me.id, gifts => {
+      const grid = el('div', 'drops'), crates = list.filter(c => c.have);
+      crates.forEach(c => grid.append(card(CRATES[c.id].art, CRATES[c.id].name, '×' + c.have)));
       gifts.forEach(g => grid.append(card(g.kind, NAMES[g.kind], '#' + g.num)));
       modal('Инвентарь',
-        info.have || gifts.length ? grid : el('p', 'sub', 'Здесь пока пусто'),
-        ...(info.have ? [button('Открыть ящик', Gifts.openStored)] : []),
-        button('Купить ящик', caseWindow, 'choice keep'),
+        crates.length || gifts.length ? grid : el('p', 'sub', 'Здесь пока пусто'),
+        ...crates.map(c => button('Открыть ' + CRATES[c.id].name, () => Gifts.openStored(c.id))),
+        button('Купить ящик', casesMenu, 'choice keep'),
         button('Обмен', () => openTrade(), 'choice keep'));
     }));
   }
@@ -56,7 +57,7 @@
       row.append(box);
     };
     part.gifts.forEach(key => { const [kind, num] = key.split(':'); mini(kind, '#' + num); });
-    if (part.cases) mini('crate', '×' + part.cases);
+    owned(part.cases).forEach(([kind, n]) => mini(CRATES[kind].art, '×' + n));
     if (!row.children.length) row.append(el('span', 'sub', 'ничего'));
     return row;
   }
@@ -101,20 +102,20 @@
   function compose(who, fail) {
     socket.emit('tradePeer', who, res => {
       if (res.error) return fail(res.error);
-      const give = { gifts: new Set(), cases: 0 }, take = { gifts: new Set(), cases: 0 };
+      const give = { gifts: new Set(), cases: {} }, take = { gifts: new Set(), cases: {} };
 
       // выбор предметов: подарки нажатием, ящики кнопками − и +
       function picker(stock, chosen) {
         const nodes = [];
-        if (stock.cases) {
+        owned(stock.cases).forEach(([kind, have]) => {
           const box = el('div', 'stepper'), count = el('b', '', '0');
           const step = (label, delta) => button(label, () => {
-            chosen.cases = Math.min(stock.cases, Math.max(0, chosen.cases + delta));
-            count.textContent = chosen.cases;
+            chosen.cases[kind] = Math.min(have, Math.max(0, (chosen.cases[kind] || 0) + delta));
+            count.textContent = chosen.cases[kind];
           }, '');
-          box.append(pic('crate', 'pic'), el('span', '', `${CRATE}, есть ${stock.cases}`), step('−', -1), count, step('+', 1));
+          box.append(pic(CRATES[kind].art, 'pic'), el('span', '', `${CRATES[kind].name}, есть ${have}`), step('−', -1), count, step('+', 1));
           nodes.push(box);
-        }
+        });
         const grid = el('div', 'drops');
         stock.gifts.forEach(g => {
           const key = g.kind + ':' + g.num;
