@@ -14,7 +14,7 @@ const io = new Server(server);
 // подключаем chat.js к странице мессенджера
 app.get(['/', '/index.html'], (req, res) => {
   const page = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
-  res.send(page.replace('</body>', '<script src="/chat.js"></script>\n<script src="/premium.js"></script>\n<script src="/create.js"></script>\n<script src="/abuse.js"></script>\n<script src="/stars.js"></script>\n<script src="/gifts.js"></script>\n<script src="/trade.js"></script>\n</body>'));
+  res.send(page.replace('</body>', '<script src="/chat.js"></script>\n<script src="/premium.js"></script>\n<script src="/create.js"></script>\n<script src="/abuse.js"></script>\n<script src="/stars.js"></script>\n<script src="/gifts.js"></script>\n<script src="/trade.js"></script>\n<script src="/profile.js"></script>\n</body>'));
 });
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -44,7 +44,7 @@ const held = id => counts(db.users[id].cases);
 const pub = id => {
   const u = db.users[id];
   const premium = isPremium(id);
-  return { id, name: [u.first, u.last].filter(Boolean).join(' '), username: u.username, avatar: u.avatar,
+  return { id, name: [u.first, u.last].filter(Boolean).join(' '), username: u.username, avatar: u.avatar, about: u.about || '',
     premium, e2e: !!u.keys?.length, frame: premium ? u.frame || '' : '', badge: premium ? u.badge || '' : '', deco: premium ? u.deco || '' : '' };
 };
 const own = id => ({ ...pub(id), first: db.users[id].first, last: db.users[id].last, phone: db.users[id].phone,
@@ -85,12 +85,13 @@ function readProfile(d, myId) {
   const first = str(d?.first, 40), last = str(d?.last, 40);
   const username = str(d?.username, 32).toLowerCase();
   const avatar = String(d?.avatar || '');
+  const about = str(d?.about, 70);
   if (!first) return { error: 'Введите имя' };
   const bad = checkUsername(username, myId);
   if (bad) return { error: bad };
   if (avatar && (avatar.length > 200000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(avatar)))
     return { error: 'Не удалось загрузить фото' };
-  return { first, last, username, avatar };
+  return { first, last, username, avatar, about };
 }
 
 io.on('connection', socket => {
@@ -371,6 +372,19 @@ io.on('connection', socket => {
     save();
     ping(t.from === id ? t.to : t.from, { type: 'cancelled' });
     reply({ ok: true });
+  });
+
+  // страница профиля: человек с подарками или чат с участниками
+  on('view', (target, reply) => {
+    const id = socket.data.id;
+    target = String(target || '');
+    if (!id) return reply({ error: 'Войдите заново' });
+    if (has(db.users, target)) return reply({ user: pub(target), gifts: [...(db.users[target].gifts || [])].reverse() });
+    if (!isChannel(target)) return reply({ error: 'Профиль не найден' });
+    const c = db.channels[target], inside = isMember(c, id);
+    // частные чаты и каналы видят только участники
+    if (!inside && (c.invite || (c.group && !c.username))) return reply({ error: 'Это частный чат' });
+    reply({ channel: channelPub(target), members: c.group && inside ? members(c) : [] });
   });
 
   on('gifts', (other, reply) => {

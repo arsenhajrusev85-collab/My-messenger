@@ -89,6 +89,7 @@
   <input class="field" id="last" placeholder="Фамилия (необязательно)" maxlength="40">
   <input class="field" id="username" placeholder="Юзернейм (необязательно)" maxlength="32" autocapitalize="off" autocomplete="off" spellcheck="false">
   <p class="sub" id="userStatus"></p>
+  <input class="field" id="about" placeholder="О себе (необязательно)" maxlength="70">
   <button class="primary">Готово</button>
   <button type="button" class="link error" id="logout">Выйти из аккаунта</button>
   <p class="error" id="profileError"></p>
@@ -213,6 +214,7 @@ function openProfile(edit) {
   $('first').value = edit ? me.first : '';
   $('last').value = edit ? me.last : '';
   $('username').value = edit ? me.username : '';
+  $('about').value = edit ? me.about || '' : '';
   $('userStatus').textContent = $('profileError').textContent = '';
   setPhoto(edit ? me.avatar : '');
   show('profileScreen');
@@ -256,7 +258,7 @@ $('gallery').onchange = $('camera').onchange = e => {
 $('profileScreen').onsubmit = e => {
   e.preventDefault();
   const edit = !$('closeProfile').hidden;
-  const data = { first: $('first').value, last: $('last').value, username: $('username').value, avatar };
+  const data = { first: $('first').value, last: $('last').value, username: $('username').value, about: $('about').value, avatar };
   socket.emit(edit ? 'profile' : 'register', data, res => {
     if (res.error) return $('profileError').textContent = res.error;
     if (!edit) return start(res);

@@ -29,6 +29,8 @@
     modal('Подарить звёзды', richEl('p', 'sub', title(id) + ' · у вас :star: ' + balance()), input, send, error);
   }
 
+  window.giftStars = giftWindow;
+
   const entry = el('button', '');
   entry.type = 'button';
   entry.id = 'starsEntry';
