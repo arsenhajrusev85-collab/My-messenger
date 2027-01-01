@@ -1,0 +1,28 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.onrender.my_messenger_a0rc.twa'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.onrender.my_messenger_a0rc.twa'
+        minSdk 23
+        targetSdk 35
+        versionCode 20
+        versionName '2.0.0'
+    }
+    // ключ подписи приходит из переменных окружения Render, в репозитории его нет
+    signingConfigs {
+        release {
+            storeFile rootProject.file('release.p12')
+            storeType 'pkcs12'
+            storePassword System.getenv('KEYSTORE_PASS')
+            keyAlias 'gm'
+            keyPassword System.getenv('KEYSTORE_PASS')
+        }
+    }
+    buildTypes { release { signingConfig signingConfigs.release } }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.2'
+}

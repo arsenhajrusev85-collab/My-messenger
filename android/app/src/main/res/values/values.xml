@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GMessenger</string>
+    <string name="asset_statements">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://my-messenger-a0rc.onrender.com\"}}]</string>
+    <color name="bar">#17212B</color>
+    <color name="splash">#0E1621</color>
+    <color name="icon_bg">#FFFFFF</color>
+</resources>

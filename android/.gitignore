@@ -1,0 +1,8 @@
+.tools/
+out/
+release.p12
+.gradle/
+build/
+app/build/
+app/src/main/res/drawable-nodpi/
+app/src/main/res/mipmap-xxxhdpi/
