@@ -14,7 +14,7 @@ const io = new Server(server);
 // подключаем chat.js к странице мессенджера
 app.get(['/', '/index.html'], (req, res) => {
   const page = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
-  res.send(page.replace('</body>', '<script src="/chat.js"></script>\n<script src="/premium.js"></script>\n<script src="/create.js"></script>\n<script src="/abuse.js"></script>\n<script src="/stars.js"></script>\n<script src="/gifts.js"></script>\n</body>'));
+  res.send(page.replace('</body>', '<script src="/chat.js"></script>\n<script src="/premium.js"></script>\n<script src="/create.js"></script>\n<script src="/abuse.js"></script>\n<script src="/stars.js"></script>\n<script src="/gifts.js"></script>\n<script src="/trade.js"></script>\n</body>'));
 });
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -216,18 +216,32 @@ io.on('connection', socket => {
   const CASE = { name: '2027 Christmas Case', price: 5000, refund: 1000, sock: 5000, bag: 1 };
 
   on('case', (_, reply) => reply({ name: CASE.name, price: CASE.price, refund: CASE.refund,
-    odds: { sock: CASE.sock / 100, bag: CASE.bag / 100, stars: (10000 - CASE.sock - CASE.bag) / 100 } }));
+    odds: { sock: CASE.sock / 100, bag: CASE.bag / 100, stars: (10000 - CASE.sock - CASE.bag) / 100 },
+    have: db.users[socket.data.id]?.cases || 0 }));
 
-  on('openCase', (_, reply) => {
+  // купленный ящик лежит в инвентаре, пока его не откроют или не обменяют
+  on('buyCase', (_, reply) => {
     const id = socket.data.id;
     if (!id) return reply({ error: 'Войдите заново' });
     const me = db.users[id];
     if ((me.stars || 0) < CASE.price) return reply({ error: 'Не хватает звёзд' });
     me.stars -= CASE.price;
+    me.cases = (me.cases || 0) + 1;
+    save();
+    io.to('u:' + id).emit('stars', { stars: me.stars });
+    reply({ stars: me.stars, cases: me.cases });
+  });
+
+  on('openCase', (_, reply) => {
+    const id = socket.data.id;
+    if (!id) return reply({ error: 'Войдите заново' });
+    const me = db.users[id];
+    if (!me.cases) return reply({ error: 'В инвентаре нет ящиков' });
+    me.cases -= 1;
     const roll = crypto.randomInt(10000);
     const won = roll < CASE.bag ? 'bag' : roll < CASE.bag + CASE.sock ? 'sock' : 'stars';
     let num = 0;
-    if (won === 'stars') me.stars += CASE.refund;
+    if (won === 'stars') me.stars = (me.stars || 0) + CASE.refund;
     else {
       // у каждого подарка свой порядковый номер
       db.minted ||= {};
@@ -235,8 +249,103 @@ io.on('connection', socket => {
       (me.gifts ||= []).push({ kind: won, num, time: Date.now() });
     }
     save();
-    io.to('u:' + id).emit('stars', { stars: me.stars });
-    reply({ won, num });
+    io.to('u:' + id).emit('stars', { stars: me.stars || 0 });
+    reply({ won, num, stars: me.stars || 0, cases: me.cases });
+  });
+
+  // ===== Обмен подарками и ящиками, только между людьми с Premium =====
+  const giftKey = g => g.kind + ':' + g.num;
+  const stock = uid => ({ gifts: [...(db.users[uid].gifts || [])].reverse(), cases: db.users[uid].cases || 0 });
+  // разбирает одну сторону обмена; null, если у хозяина этого нет
+  function side(d, uid) {
+    const list = Array.isArray(d?.gifts) ? d.gifts : [];
+    const cases = Number(d?.cases || 0);
+    if (list.length > 50 || !Number.isInteger(cases) || cases < 0 || cases > (db.users[uid].cases || 0)) return null;
+    const gifts = [...new Set(list.map(String))];
+    const owned = new Set((db.users[uid].gifts || []).map(giftKey));
+    return gifts.every(k => owned.has(k)) ? { gifts, cases } : null;
+  }
+  const trades = () => (db.trades ||= {});
+  const tradeView = t => ({ id: t.id, from: pub(t.from), to: pub(t.to), give: t.give, take: t.take });
+  const ping = (uid, data) => io.to('u:' + uid).emit('trade', data);
+
+  // кому предлагаем: по юзернейму или id, с тем, что у него есть
+  on('tradePeer', (q, reply) => {
+    const id = socket.data.id;
+    if (!id) return reply({ error: 'Войдите заново' });
+    if (!isPremium(id)) return reply({ error: 'Обмен доступен только с Premium' });
+    q = str(q, 100);
+    const name = q.toLowerCase().replace(/^@/, '');
+    const other = has(db.users, q) ? q : name && Object.keys(db.users).find(i => db.users[i].username === name);
+    if (!other) return reply({ error: 'Пользователь не найден' });
+    if (other === id) return reply({ error: 'Это вы' });
+    if (!isPremium(other)) return reply({ error: 'У этого пользователя нет Premium' });
+    reply({ user: pub(other), theirs: stock(other), mine: stock(id) });
+  });
+
+  on('tradeOffer', (d, reply) => {
+    const id = socket.data.id;
+    const to = String(d?.to || '');
+    if (!id) return reply({ error: 'Войдите заново' });
+    if (!isPremium(id)) return reply({ error: 'Обмен доступен только с Premium' });
+    if (to === id || !has(db.users, to)) return reply({ error: 'Пользователь не найден' });
+    if (!isPremium(to)) return reply({ error: 'У этого пользователя нет Premium' });
+    if (Object.values(trades()).filter(t => t.from === id).length >= 10)
+      return reply({ error: 'Слишком много предложений, отмените старые' });
+    const give = side(d.give, id), take = side(d.take, to);
+    if (!give || !take) return reply({ error: 'Этих предметов уже нет, откройте обмен заново' });
+    if (!give.gifts.length && !give.cases && !take.gifts.length && !take.cases) return reply({ error: 'Выберите, что менять' });
+    const trade = { id: crypto.randomUUID(), from: id, to, give, take, time: Date.now() };
+    trades()[trade.id] = trade;
+    save();
+    ping(to, { type: 'offer', name: pub(id).name });
+    reply({ ok: true });
+  });
+
+  on('trades', (_, reply) => {
+    const id = socket.data.id;
+    if (!id) return reply({ incoming: [], outgoing: [] });
+    const list = Object.values(trades()).reverse();
+    reply({ incoming: list.filter(t => t.to === id).map(tradeView), outgoing: list.filter(t => t.from === id).map(tradeView) });
+  });
+
+  on('tradeAccept', (tid, reply) => {
+    const id = socket.data.id;
+    const t = has(trades(), String(tid)) && trades()[tid];
+    // принять может только тот, кому предложили
+    if (!id || !t || t.to !== id) return reply({ error: 'Предложение уже не действует' });
+    if (!isPremium(t.from) || !isPremium(t.to)) return reply({ error: 'У обоих должен быть Premium' });
+    // пока предложение ждало, предметы могли открыть или обменять
+    if (!side(t.give, t.from) || !side(t.take, t.to)) {
+      delete trades()[t.id];
+      save();
+      return reply({ error: 'Предметы уже недоступны, предложение отменено' });
+    }
+    const move = (a, b, what) => {
+      const from = db.users[a], into = db.users[b];
+      const moved = (from.gifts || []).filter(g => what.gifts.includes(giftKey(g)));
+      from.gifts = (from.gifts || []).filter(g => !moved.includes(g));
+      into.gifts = [...(into.gifts || []), ...moved];
+      from.cases = (from.cases || 0) - what.cases;
+      into.cases = (into.cases || 0) + what.cases;
+    };
+    move(t.from, t.to, t.give);
+    move(t.to, t.from, t.take);
+    delete trades()[t.id];
+    save();
+    ping(t.from, { type: 'accepted', name: pub(id).name });
+    reply({ ok: true });
+  });
+
+  // отклонить чужое предложение или отменить своё
+  on('tradeCancel', (tid, reply) => {
+    const id = socket.data.id;
+    const t = has(trades(), String(tid)) && trades()[tid];
+    if (!id || !t || (t.from !== id && t.to !== id)) return reply({ error: 'Предложение уже не действует' });
+    delete trades()[t.id];
+    save();
+    ping(t.from === id ? t.to : t.from, { type: 'cancelled' });
+    reply({ ok: true });
   });
 
   on('gifts', (other, reply) => {

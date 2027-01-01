@@ -8,6 +8,7 @@
   const ART = {
     sock: () => frame('sock', `<g class="swing">${body('sock')}</g>${spark(11, 30, 6, 'twinkle', '#ffe9a8')}${spark(91, 52, 7, 'twinkle late')}${spark(16, 10, 4, 'twinkle later')}<g class="twinkle late">${flake(90, 84, 6, '#cfe6ff', 1.2)}</g>`),
     bag: () => frame('bag', `${body('bag')}${spark(9, 18, 6, 'twinkle', '#ffe9a8')}${spark(93, 45, 5, 'twinkle late', '#ffe9a8')}${spark(89, 10, 7, 'twinkle later')}${spark(6, 52, 4, 'twinkle late')}`),
+    crate: () => frame('crate', `<g class="breathe">${body('crate')}</g>${spark(7, 40, 5, 'twinkle', '#ffe9a8')}${spark(94, 60, 5, 'twinkle late')}`),
     stars: () => frame('stars', `<g class="breathe">${body('star')}</g>${spark(12, 18, 6, 'twinkle', '#ffe9a8')}${spark(88, 80, 5, 'twinkle late', '#ffe9a8')}${spark(86, 14, 4, 'twinkle later')}`)
   };
 
@@ -41,6 +42,7 @@
     .reel .cell { width: 80px; height: 80px; flex: none; padding: 8px; box-sizing: border-box; border-radius: 14px; background: #ffffff14; }
     .reel::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1px; background: #ffd54a; }
     .won { width: 150px; height: 150px; align-self: center; flex: none; }
+    #modal .keep { flex: none; height: auto; min-height: 48px; display: block; text-align: center; }
   </style>`);
 
   const pic = (kind, cls) => {
@@ -64,16 +66,37 @@
         drops.append(card);
       });
       const error = el('p', 'error');
-      const open = button('', () => {
-        open.disabled = true;
-        socket.emit('openCase', null, res => {
-          if (res.error) { open.disabled = false; return error.textContent = res.error; }
-          spin(res, info);
+      let busy = false; // двойное нажатие не должно купить два ящика
+      const buy = (thenOpen) => {
+        if (busy) return;
+        busy = true;
+        socket.emit('buyCase', null, res => {
+          busy = false;
+          if (res.error) return error.textContent = res.error;
+          me.stars = res.stars;
+          thenOpen ? openStored(info) : caseWindow();
         });
-      });
-      open.append(...rich('Открыть за ' + info.price + ' :star:'));
-      modal(info.name, drops, richEl('p', 'sub', 'У вас :star: ' + (me.stars || 0)), open, error);
+      };
+      const open = button('', () => buy(true));
+      open.append(...rich('Купить и открыть за ' + info.price + ' :star:'));
+      const keep = button('', () => buy(false), 'choice keep');
+      keep.append(...rich('Купить в инвентарь за ' + info.price + ' :star:'));
+      const stored = info.have ? [button('Открыть из инвентаря (' + info.have + ')', () => openStored(info))] : [];
+      modal(info.name, drops, richEl('p', 'sub', 'У вас :star: ' + (me.stars || 0)), ...stored, open, keep, error);
       xmas();
+    });
+  }
+
+  // открыть ящик, который уже лежит в инвентаре
+  let opening = false;
+  function openStored(info) {
+    if (opening) return;
+    opening = true;
+    socket.emit('openCase', null, res => {
+      opening = false;
+      if (res.error) return modal('Ящик не открылся', el('p', 'sub', res.error));
+      me.stars = res.stars;
+      spin(res, info);
     });
   }
 
@@ -113,6 +136,8 @@
         ...(mine ? [button('Открыть кейс', caseWindow)] : []));
     });
   };
+
+  window.Gifts = { NAMES, pic, caseWindow, openStored: () => socket.emit('case', null, openStored) };
 
   const entry = (id, label, name, action) => {
     const b = el('button', '');

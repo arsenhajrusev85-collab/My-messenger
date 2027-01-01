@@ -42,7 +42,7 @@
     const info = people[current];
     if (current === 'archive' || !info || info.group || info.channel) return plainPill?.();
     const id = current;
-    sheet([['Подарить звёзды', () => giftWindow(id), 'star'], ['Подарки пользователя', () => showGifts(id), 'gift'], ['Отмена', () => {}, 'close']]);
+    sheet([['Подарить звёзды', () => giftWindow(id), 'star'], ['Подарки пользователя', () => showGifts(id), 'gift'], ['Предложить обмен', () => openTrade(id), 'swap'], ['Отмена', () => {}, 'close']]);
   };
 
   socket.on('stars', ({ stars, from, amount }) => {

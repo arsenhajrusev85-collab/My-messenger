@@ -171,7 +171,28 @@ window.XArt = (() => {
       </g>`;
   }
 
-  const draw = { bauble, sock, star, hat, santa, tree, gift, bag };
+  // новогодний ящик: тот самый кейс, который лежит в инвентаре
+  function crate() {
+    const n = ++uid, red = 'r' + n, lid = 'l' + n, gold = 'g' + n;
+    return `<defs>${down(red, ['#d52a3b', '#7d0e1e'])}${down(lid, ['#2fb06a', '#0e5a34'])}${down(gold, GOLD)}</defs>
+      <ellipse cx="50" cy="92" rx="42" ry="4.500" fill="#000" opacity=".3"/>
+      <rect x="10" y="48" width="80" height="42" rx="8" fill="url(#${red})"/>
+      <path d="M14 63h72M14 76h72" stroke="#000" stroke-width="2" opacity=".2"/>
+      <path d="M10 48V38q0-20 22-20h36q22 0 22 20v10z" fill="url(#${lid})"/>
+      <path d="M18 31q6-8 17-8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".35"/>
+      <path d="M22 20h10v70H22zM68 20h10v70H68z" fill="url(#${gold})"/>
+      <rect x="8" y="44" width="84" height="9" rx="3" fill="url(#${gold})"/>
+      <circle cx="27" cy="48.500" r="2" fill="#a86c07"/><circle cx="73" cy="48.500" r="2" fill="#a86c07"/>
+      <rect x="39" y="42" width="22" height="25" rx="6" fill="url(#${gold})" stroke="#a86c07" stroke-width="1.500"/>
+      <circle cx="50" cy="52" r="4" fill="#5d3a02"/><path d="M48 53h4l1.500 8h-7z" fill="#5d3a02"/>
+      ${fluff_snow()}${spark(15, 16, 6, '', '#ffe9a8')}${spark(89, 28, 5)}`;
+  }
+  // снег на крышке
+  function fluff_snow() {
+    return '<path d="M24 21q8-9 20-6 6-6 15-1 12-2 17 8-6 5-10 0-5 7-11 1-6 4-10-2-7 7-11 0-5 4-10 0z" fill="#fff"/>';
+  }
+
+  const draw = { bauble, sock, star, hat, santa, tree, gift, bag, crate };
   const body = (name, options) => draw[name](options);
   // вставить модельку внутрь другого рисунка
   const place = (name, x, y, size, options) => `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 100 100" overflow="visible">${body(name, options)}</svg>`;
