@@ -3,6 +3,6 @@
   "target": {
     "namespace": "android_app",
     "package_name": "com.onrender.my_messenger_a0rc.twa",
-    "sha256_cert_fingerprints": ["93:E2:57:5F:AD:C7:9A:D3:4B:B5:86:B5:9D:3D:01:38:DC:E4:A9:A7:4E:CB:17:D4:62:AB:9A:A2:A6:5D:C3:96"]
+    "sha256_cert_fingerprints": ["93:E2:57:5F:AD:C7:9A:D3:4B:B5:86:B5:9D:3D:01:38:DC:E4:A9:A7:4E:CB:17:D4:62:AB:9A:A2:A6:5D:C3:96", "6E:B2:2B:7D:99:0C:54:84:C1:DF:CF:DA:E3:C4:40:40:5B:1E:26:F8:7D:B0:63:0E:EF:77:C2:AF:BB:DD:00:8A"]
   }
 }]
